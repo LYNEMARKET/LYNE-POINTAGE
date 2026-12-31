@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#1B365D" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="LUNA Pointage" />
-  <title>LUNA MARKET – Pointage & Dashboard</title>
+  <meta name="apple-mobile-web-app-title" content="LYNE Pointage" />
+  <title>LYNE MARKET – Pointage & Dashboard</title>
   <style>
     :root {
       --navy: #1B365D;
@@ -417,7 +417,7 @@
   <header>
     <div class="header-top">
       <div class="brand">
-        LUNA MARKET
+        LYNE MARKET
         <span>Pointage des Employés</span>
       </div>
       <div class="clock-box">
@@ -595,7 +595,7 @@
   </nav>
 
   <script>
-    // ======= DONNÉES DES EMPLOYÉS (LUNA MARKET) =======
+    // ======= DONNÉES DES EMPLOYÉS (LYNE MARKET) =======
     // offDay: 0=Dimanche, 1=Lundi, 2=Mardi, 3=Mercredi, 4=Jeudi, 5=Vendredi, 6=Samedi
     const EMPLOYEES = [
       { id: "aboubaka", name: "ABOUBAKA", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi" },
@@ -605,8 +605,8 @@
       { id: "daouda",   name: "DAOUDA",   hireDate: "13-11-2026", offDay: 0, offLabel: "Dimanche" },
     ];
 
-    const STORAGE_KEY = "luna_market_pointage_v1";
-    const PIN_KEY = "luna_market_pin_v1";
+    const STORAGE_KEY = "LYNE_market_pointage_v1";
+    const PIN_KEY = "LYNE_market_pin_v1";
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
@@ -939,7 +939,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `LUNA_MARKET_Pointage_${filterMonth || "Complet"}.csv`;
+      a.download = `LYNE_MARKET_Pointage_${filterMonth || "Complet"}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
