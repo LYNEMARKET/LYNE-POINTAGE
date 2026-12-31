@@ -381,7 +381,6 @@
   </nav>
 
   <script>
-    // ======= ضع رابط الـ APPS SCRIPT هنا (الذي ينتهي بـ /exec) =======
     const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwmkKqLvFXZht_cHpDYrOC3pmyirlRwm6GPpwb-fxjQ7YXBBQW8k4SgYlEdJyuaQROcJA/exec";
 
     const EMPLOYEES = [
@@ -414,7 +413,6 @@
       }
       localStorage.setItem(URL_KEY, u);
       showToast("✅ Lien Google Sheet enregistré");
-      syncFromCloud(true);
     }
 
     function setSyncBadge(text, cls) {
@@ -479,6 +477,22 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     }
 
+    function mergeData(localData, cloudData) {
+      const merged = JSON.parse(JSON.stringify(localData || {}));
+      if (!cloudData || typeof cloudData !== "object") return merged;
+      Object.keys(cloudData).forEach(dateKey => {
+        if (!merged[dateKey]) merged[dateKey] = {};
+        const dayCloud = cloudData[dateKey] || {};
+        Object.keys(dayCloud).forEach(empId => {
+          merged[dateKey][empId] = {
+            ...(merged[dateKey][empId] || {}),
+            ...(dayCloud[empId] || {})
+          };
+        });
+      });
+      return merged;
+    }
+
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -511,16 +525,20 @@
       try {
         const res = await fetch(url);
         const json = await res.json();
-        if (json.status === "ok" && json.data) {
-          saveData(json.data);
+        if (json.status === "ok" && json.data && Object.keys(json.data).length > 0) {
+          const merged = mergeData(loadData(), json.data);
+          saveData(merged);
           renderPointage();
           if (isUnlocked) renderDashboard();
           setSyncBadge("Synchronisé", "badge-green");
-          if (showMsg) showToast("✅ Données actualisées");
+          if (showMsg) showToast("✅ Données fusionnées avec succès");
+        } else {
+          setSyncBadge("Local conservé", "badge-gray");
+          if (showMsg) showToast("⚠️ Sheet vide : données locales conservées");
         }
       } catch (e) {
         setSyncBadge("Hors ligne", "badge-red");
-        if (showMsg) showToast("Erreur de connexion");
+        if (showMsg) showToast("Erreur de connexion : données locales conservées");
       }
     }
 
@@ -541,7 +559,7 @@
       document.getElementById("navPointage").classList.toggle("active", tab === "pointage");
       document.getElementById("navDashboard").classList.toggle("active", tab === "dashboard");
       if (tab === "pointage") renderPointage();
-      if (tab === "dashboard" && isUnlocked) { renderDashboard(); syncFromCloud(false); }
+      if (tab === "dashboard" && isUnlocked) renderDashboard();
     }
 
     function selectEmployee(id) { selectedEmpId = id; renderPointage(); }
@@ -561,6 +579,7 @@
       document.getElementById("manualTime").value = "";
       showToast(`✅ ${emp.name} – ${labels[type]} : ${timeVal}`);
       renderPointage();
+      if (isUnlocked) renderDashboard();
 
       sendToCloud({ action: "punch", date: today, empId: emp.id, empName: emp.name, field: type, value: timeVal });
     }
@@ -622,7 +641,6 @@
         document.getElementById("dashboardContent").classList.remove("hidden");
         document.getElementById("pinInput").value = "";
         renderDashboard();
-        syncFromCloud(false);
       } else {
         showToast("❌ Code PIN incorrect");
       }
@@ -647,6 +665,7 @@
         if (Object.keys(data[dateKey]).length === 0) delete data[dateKey];
         saveData(data);
         renderDashboard();
+        renderPointage();
         showToast("🗑️ Pointage supprimé");
         sendToCloud({ action: "delete", date: dateKey, empId });
       }
@@ -754,7 +773,6 @@
       });
 
       renderPointage();
-      syncFromCloud(false);
     })();
   </script>
 </body>
