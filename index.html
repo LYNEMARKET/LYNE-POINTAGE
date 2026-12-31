@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1B365D" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LUNA Pointage" />
+  <title>LUNA MARKET – Pointage & Dashboard</title>
+  <style>
+    :root {
+      --navy: #1B365D;
+      --navy-dark: #12243F;
+      --blue: #2C5282;
+      --bg: #F0F4F8;
+      --card: #FFFFFF;
+      --text: #1A202C;
+      --muted: #64748B;
+      --border: #E2E8F0;
+      --green: #16A34A;
+      --green-bg: #DCFCE7;
+      --amber: #D97706;
+      --amber-bg: #FEF3C7;
+      --indigo: #4F46E5;
+      --indigo-bg: #E0E7FF;
+      --red: #DC2626;
+      --red-bg: #FEE2E2;
+      --radius: 14px;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--navy), var(--blue));
+      color: #fff;
+      padding: 16px 16px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .brand span {
+      font-size: 0.75rem;
+      font-weight: 500;
+      opacity: 0.85;
+      display: block;
+    }
+
+    .clock-box {
+      text-align: right;
+    }
+
+    #liveClock {
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #liveDate {
+      font-size: 0.72rem;
+      opacity: 0.9;
+      text-transform: capitalize;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Employee selector grid */
+    .emp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+    }
+
+    .emp-btn {
+      border: 2px solid var(--border);
+      background: #fff;
+      border-radius: 12px;
+      padding: 12px 10px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .emp-btn:active {
+      transform: scale(0.97);
+    }
+
+    .emp-btn.active {
+      border-color: var(--navy);
+      background: #EBF4FF;
+    }
+
+    .emp-name {
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--navy);
+    }
+
+    .emp-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .badge-gray { background: #E2E8F0; color: #475569; }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); }
+    .badge-indigo { background: var(--indigo-bg); color: var(--indigo); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+
+    /* 4 Punch Buttons */
+    .punch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .punch-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 16px 10px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .punch-btn:active {
+      transform: scale(0.96);
+    }
+
+    .punch-btn small {
+      font-size: 0.75rem;
+      font-weight: 600;
+      opacity: 0.95;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-in { background: var(--green); }
+    .btn-lunch-out { background: var(--amber); }
+    .btn-lunch-in { background: var(--indigo); }
+    .btn-out { background: var(--red); }
+
+    .punch-btn.done {
+      opacity: 0.55;
+    }
+
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    input[type="time"],
+    input[type="date"],
+    input[type="month"],
+    input[type="password"],
+    input[type="text"],
+    select {
+      padding: 8px 10px;
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .btn-navy { background: var(--navy); color: #fff; }
+    .btn-outline { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+    .btn-danger { background: var(--red-bg); color: var(--red); }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+
+    .kpi-val {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+
+    .kpi-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 580px;
+    }
+
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    th {
+      background: #F8FAFC;
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 0.76rem;
+    }
+
+    td.left, th.left {
+      text-align: left;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      z-index: 60;
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    .nav-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 10px 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .nav-btn.active {
+      color: var(--navy);
+      background: #F1F5F9;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0F172A;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+    }
+
+    #toast.show { opacity: 1; }
+
+    /* PIN Modal */
+    .pin-box {
+      max-width: 340px;
+      margin: 40px auto;
+      text-align: center;
+    }
+
+    .pin-box input {
+      width: 100%;
+      text-align: center;
+      font-size: 1.4rem;
+      letter-spacing: 6px;
+      margin: 12px 0;
+    }
+
+    .filters-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .hint-box {
+      font-size: 0.75rem;
+      color: var(--muted);
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      line-height: 1.5;
+    }
+
+    @media print {
+      header, .bottom-nav, .no-print { display: none !important; }
+      body { background: #fff; padding: 0; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        LUNA MARKET
+        <span>Pointage des Employés</span>
+      </div>
+      <div class="clock-box">
+        <div id="liveClock">--:--:--</div>
+        <div id="liveDate">--/--/----</div>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast"></div>
+
+  <main class="container">
+
+    <!-- ==================== VIEW 1: EMPLOYEE POINTAGE ==================== -->
+    <section id="viewPointage">
+      <div class="card">
+        <div class="section-title">
+          <span>1. Choisissez votre nom</span>
+          <span id="todayLabel" style="font-size:0.78rem; color:var(--muted);"></span>
+        </div>
+        <div class="emp-grid" id="empGrid"></div>
+      </div>
+
+      <div class="card" id="punchPanel">
+        <div class="section-title">
+          <span>2. Enregistrez votre heure : <strong id="selectedEmpName">-</strong></span>
+          <span id="selectedEmpOff" style="font-size:0.74rem; color:var(--muted);"></span>
+        </div>
+
+        <div class="punch-grid">
+          <button class="punch-btn btn-in" onclick="recordPunch('in')">
+            <span>🟢 Entrée Matin</span>
+            <small id="val-in">--:--</small>
+          </button>
+          <button class="punch-btn btn-lunch-out" onclick="recordPunch('lunchOut')">
+            <span>🟠 Départ Déjeuner</span>
+            <small id="val-lunchOut">--:--</small>
+          </button>
+          <button class="punch-btn btn-lunch-in" onclick="recordPunch('lunchIn')">
+            <span>🔵 Retour Déjeuner</span>
+            <small id="val-lunchIn">--:--</small>
+          </button>
+          <button class="punch-btn btn-out" onclick="recordPunch('out')">
+            <span>🔴 Sortie (Maison)</span>
+            <small id="val-out">--:--</small>
+          </button>
+        </div>
+
+        <div class="manual-row">
+          <span>Heure manuelle (optionnel) :</span>
+          <input type="time" id="manualTime" />
+          <button class="btn btn-outline" onclick="document.getElementById('manualTime').value=''">Utiliser l'heure actuelle</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Résumé d'aujourd'hui</span>
+          <span id="syncStatus" class="badge badge-gray">Local</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">Employé</th>
+                <th>Entrée</th>
+                <th>Départ Déj.</th>
+                <th>Retour Déj.</th>
+                <th>Sortie</th>
+                <th>Total</th>
+                <th>Statut</th>
+              </tr>
+            </thead>
+            <tbody id="todayTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: OWNER DASHBOARD ==================== -->
+    <section id="viewDashboard" class="hidden">
+
+      <!-- PIN Gate -->
+      <div id="pinGate" class="card pin-box">
+        <h3 style="margin:0 0 6px; color:var(--navy);">🔒 Accès Propriétaire</h3>
+        <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" />
+        <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
+        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">Code par défaut : <strong>1234</strong></p>
+      </div>
+
+      <!-- Unlocked Dashboard -->
+      <div id="dashboardContent" class="hidden">
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiPresent">0</div>
+            <div class="kpi-lbl">Présents aujourd'hui</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiLunch">0</div>
+            <div class="kpi-lbl">En pause déjeuner</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiDone">0</div>
+            <div class="kpi-lbl">Journée terminée</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiHours">0h00</div>
+            <div class="kpi-lbl">Heures (mois sélectionné)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>Historique & Heures de travail</span>
+            <button class="btn btn-outline no-print" onclick="lockDashboard()" style="padding:5px 10px; font-size:0.75rem;">🔒 Verrouiller</button>
+          </div>
+
+          <div class="filters-bar no-print">
+            <input type="month" id="filterMonth" onchange="renderDashboard()" />
+            <select id="filterEmp" onchange="renderDashboard()">
+              <option value="ALL">Tous les employés</option>
+            </select>
+            <button class="btn btn-navy" onclick="exportCSV()">📥 Exporter CSV (Excel)</button>
+            <button class="btn btn-outline" onclick="window.print()">🖨️ Imprimer</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th class="left">Employé</th>
+                  <th>Entrée</th>
+                  <th>Départ Déj.</th>
+                  <th>Retour Déj.</th>
+                  <th>Sortie</th>
+                  <th>Pause</th>
+                  <th>Net</th>
+                  <th class="no-print">Action</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card no-print">
+          <div class="section-title"><span>Paramètres & Synchronisation</span></div>
+          <div class="filters-bar">
+            <input type="text" id="newPinInput" placeholder="Nouveau code PIN" maxlength="6" style="width:150px;" />
+            <button class="btn btn-outline" onclick="changePin()">Changer PIN</button>
+            <button class="btn btn-danger" onclick="clearAllData()">🗑️ Effacer les données locales</button>
+          </div>
+          <div class="hint-box">
+            <strong>💡 Remarque importante :</strong> Par défaut, cette page sauvegarde les données dans la mémoire du téléphone du magasin (<code>localStorage</code>) et fonctionne même sans Internet. Pour voir automatiquement les pointages depuis votre propre téléphone à distance, connectez cette page à un service gratuit comme <strong>Firebase Firestore</strong> ou <strong>Google Sheets (Apps Script)</strong>.
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="navPointage" onclick="switchTab('pointage')">
+      <span style="font-size:1.2rem;">🕒</span>
+      <span>Pointage</span>
+    </button>
+    <button class="nav-btn" id="navDashboard" onclick="switchTab('dashboard')">
+      <span style="font-size:1.2rem;">📊</span>
+      <span>Dashboard</span>
+    </button>
+  </nav>
+
+  <script>
+    // ======= DONNÉES DES EMPLOYÉS (LUNA MARKET) =======
+    // offDay: 0=Dimanche, 1=Lundi, 2=Mardi, 3=Mercredi, 4=Jeudi, 5=Vendredi, 6=Samedi
+    const EMPLOYEES = [
+      { id: "aboubaka", name: "ABOUBAKA", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi" },
+      { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi" },
+      { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi" },
+      { id: "aboulaye", name: "ABOULAYE", hireDate: "01-05-2025", offDay: 4, offLabel: "Jeudi" },
+      { id: "daouda",   name: "DAOUDA",   hireDate: "13-11-2026", offDay: 0, offLabel: "Dimanche" },
+    ];
+
+    const STORAGE_KEY = "luna_market_pointage_v1";
+    const PIN_KEY = "luna_market_pin_v1";
+
+    let selectedEmpId = EMPLOYEES[0].id;
+    let isUnlocked = false;
+
+    // ======= UTILITAIRES DATE / HEURE =======
+    function pad(n) { return String(n).padStart(2, "0"); }
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function getNowTime() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function toMinutes(t) {
+      if (!t || !t.includes(":")) return null;
+      const [h, m] = t.split(":").map(Number);
+      return h * 60 + m;
+    }
+
+    function formatMins(mins) {
+      if (mins === null || isNaN(mins) || mins < 0) return "--";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${h}h${pad(m)}`;
+    }
+
+    function calcRecord(rec) {
+      if (!rec) return { lunchMins: null, netMins: null };
+      const tIn = toMinutes(rec.in);
+      const tLO = toMinutes(rec.lunchOut);
+      const tLI = toMinutes(rec.lunchIn);
+      const tOut = toMinutes(rec.out);
+
+      let lunchMins = null;
+      if (tLO !== null && tLI !== null && tLI >= tLO) {
+        lunchMins = tLI - tLO;
+      }
+
+      let netMins = null;
+      if (tIn !== null && tOut !== null && tOut >= tIn) {
+        netMins = (tOut - tIn) - (lunchMins || 0);
+        if (netMins < 0) netMins = 0;
+      }
+      return { lunchMins, netMins };
+    }
+
+    function getStatusInfo(rec, emp) {
+      const isOff = new Date().getDay() === emp.offDay;
+      if (!rec || (!rec.in && !rec.lunchOut && !rec.lunchIn && !rec.out)) {
+        return isOff ? { label: "Repos", cls: "badge-red" } : { label: "Absent", cls: "badge-gray" };
+      }
+      if (rec.out) return { label: "Terminé", cls: "badge-indigo" };
+      if (rec.lunchOut && !rec.lunchIn) return { label: "En pause", cls: "badge-amber" };
+      if (rec.in) return { label: "Présent", cls: "badge-green" };
+      return { label: "En cours", cls: "badge-gray" };
+    }
+
+    // ======= STORAGE =======
+    function loadData() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    // ======= HORLOGE =======
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("liveClock").textContent =
+        `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      const dateStr = now.toLocaleDateString("fr-FR", {
+        weekday: "long", day: "2-digit", month: "long", year: "numeric"
+      });
+      document.getElementById("liveDate").textContent = dateStr;
+      document.getElementById("todayLabel").textContent = dateStr;
+    }
+
+    // ======= NAVIGATION =======
+    function switchTab(tab) {
+      document.getElementById("viewPointage").classList.toggle("hidden", tab !== "pointage");
+      document.getElementById("viewDashboard").classList.toggle("hidden", tab !== "dashboard");
+      document.getElementById("navPointage").classList.toggle("active", tab === "pointage");
+      document.getElementById("navDashboard").classList.toggle("active", tab === "dashboard");
+
+      if (tab === "pointage") renderPointage();
+      if (tab === "dashboard") {
+        if (isUnlocked) renderDashboard();
+      }
+    }
+
+    // ======= VUE POINTAGE =======
+    function selectEmployee(id) {
+      selectedEmpId = id;
+      renderPointage();
+    }
+
+    function recordPunch(type) {
+      const manual = document.getElementById("manualTime").value;
+      const timeVal = manual ? manual : getNowTime();
+      const today = getTodayKey();
+      const data = loadData();
+
+      if (!data[today]) data[today] = {};
+      if (!data[today][selectedEmpId]) data[today][selectedEmpId] = {};
+
+      data[today][selectedEmpId][type] = timeVal;
+      saveData(data);
+
+      const emp = EMPLOYEES.find(e => e.id === selectedEmpId);
+      const labels = {
+        in: "Entrée Matin",
+        lunchOut: "Départ Déjeuner",
+        lunchIn: "Retour Déjeuner",
+        out: "Sortie (Maison)"
+      };
+      document.getElementById("manualTime").value = "";
+      showToast(`✅ ${emp.name} – ${labels[type]} : ${timeVal}`);
+      renderPointage();
+    }
+
+    function renderPointage() {
+      const data = loadData();
+      const today = getTodayKey();
+      const todayData = data[today] || {};
+
+      // Grid employés
+      const empGrid = document.getElementById("empGrid");
+      empGrid.innerHTML = "";
+      EMPLOYEES.forEach(emp => {
+        const rec = todayData[emp.id];
+        const st = getStatusInfo(rec, emp);
+        const btn = document.createElement("button");
+        btn.className = "emp-btn" + (emp.id === selectedEmpId ? " active" : "");
+        btn.onclick = () => selectEmployee(emp.id);
+        btn.innerHTML = `
+          <div class="emp-name">${emp.name}</div>
+          <div class="emp-meta">Repos: ${emp.offLabel}</div>
+          <span class="badge ${st.cls}">${st.label}</span>
+        `;
+        empGrid.appendChild(btn);
+      });
+
+      // Selected panel
+      const selEmp = EMPLOYEES.find(e => e.id === selectedEmpId);
+      const selRec = todayData[selectedEmpId] || {};
+      document.getElementById("selectedEmpName").textContent = selEmp.name;
+      document.getElementById("selectedEmpOff").textContent = `Repos: ${selEmp.offLabel}`;
+
+      ["in", "lunchOut", "lunchIn", "out"].forEach(k => {
+        document.getElementById(`val-${k}`).textContent = selRec[k] || "--:--";
+      });
+
+      // Today summary table
+      const tbody = document.getElementById("todayTableBody");
+      tbody.innerHTML = "";
+      EMPLOYEES.forEach(emp => {
+        const rec = todayData[emp.id] || {};
+        const { netMins } = calcRecord(rec);
+        const st = getStatusInfo(rec, emp);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="left"><strong>${emp.name}</strong></td>
+          <td>${rec.in || "--"}</td>
+          <td>${rec.lunchOut || "--"}</td>
+          <td>${rec.lunchIn || "--"}</td>
+          <td>${rec.out || "--"}</td>
+          <td><strong>${formatMins(netMins)}</strong></td>
+          <td><span class="badge ${st.cls}">${st.label}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ======= DASHBOARD & PIN =======
+    function getPin() {
+      return localStorage.getItem(PIN_KEY) || "1234";
+    }
+
+    function checkPin() {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === getPin()) {
+        isUnlocked = true;
+        document.getElementById("pinGate").classList.add("hidden");
+        document.getElementById("dashboardContent").classList.remove("hidden");
+        document.getElementById("pinInput").value = "";
+        renderDashboard();
+      } else {
+        showToast("❌ Code PIN incorrect");
+      }
+    }
+
+    function lockDashboard() {
+      isUnlocked = false;
+      document.getElementById("pinGate").classList.remove("hidden");
+      document.getElementById("dashboardContent").classList.add("hidden");
+    }
+
+    function changePin() {
+      const np = document.getElementById("newPinInput").value.trim();
+      if (np.length < 4) {
+        showToast("Le PIN doit contenir au moins 4 chiffres");
+        return;
+      }
+      localStorage.setItem(PIN_KEY, np);
+      document.getElementById("newPinInput").value = "";
+      showToast("✅ Code PIN mis à jour");
+    }
+
+    function deleteEntry(dateKey, empId) {
+      if (!confirm("Supprimer ce pointage ?")) return;
+      const data = loadData();
+      if (data[dateKey] && data[dateKey][empId]) {
+        delete data[dateKey][empId];
+        if (Object.keys(data[dateKey]).length === 0) delete data[dateKey];
+        saveData(data);
+        renderDashboard();
+        showToast("🗑️ Pointage supprimé");
+      }
+    }
+
+    function clearAllData() {
+      if (!confirm("Attention : supprimer TOUS les pointages enregistrés sur cet appareil ?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderDashboard();
+      renderPointage();
+      showToast("Données effacées");
+    }
+
+    function renderDashboard() {
+      const data = loadData();
+      const today = getTodayKey();
+      const todayData = data[today] || {};
+
+      // KPIs today
+      let present = 0, lunch = 0, done = 0;
+      EMPLOYEES.forEach(emp => {
+        const rec = todayData[emp.id];
+        if (rec) {
+          if (rec.out) done++;
+          else if (rec.lunchOut && !rec.lunchIn) lunch++;
+          else if (rec.in) present++;
+        }
+      });
+
+      const filterMonth = document.getElementById("filterMonth").value;
+      const filterEmp = document.getElementById("filterEmp").value;
+
+      const tbody = document.getElementById("historyTableBody");
+      tbody.innerHTML = "";
+      let totalMonthMins = 0;
+
+      const dates = Object.keys(data).sort().reverse();
+      let rowCount = 0;
+
+      dates.forEach(dateKey => {
+        if (filterMonth && !dateKey.startsWith(filterMonth)) return;
+        EMPLOYEES.forEach(emp => {
+          if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
+          const rec = data[dateKey][emp.id];
+          if (!rec) return;
+          const { lunchMins, netMins } = calcRecord(rec);
+          if (netMins !== null) totalMonthMins += netMins;
+
+          const tr = document.createElement("tr");
+          const [y, m, d] = dateKey.split("-");
+          tr.innerHTML = `
+            <td>${d}/${m}/${y}</td>
+            <td class="left"><strong>${emp.name}</strong></td>
+            <td>${rec.in || "--"}</td>
+            <td>${rec.lunchOut || "--"}</td>
+            <td>${rec.lunchIn || "--"}</td>
+            <td>${rec.out || "--"}</td>
+            <td>${formatMins(lunchMins)}</td>
+            <td><strong>${formatMins(netMins)}</strong></td>
+            <td class="no-print">
+              <button class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="deleteEntry('${dateKey}','${emp.id}')">✕</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+          rowCount++;
+        });
+      });
+
+      if (rowCount === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" style="color:var(--muted); padding:20px;">Aucun pointage pour cette période.</td></tr>`;
+      }
+
+      document.getElementById("kpiPresent").textContent = present;
+      document.getElementById("kpiLunch").textContent = lunch;
+      document.getElementById("kpiDone").textContent = done;
+      document.getElementById("kpiHours").textContent = formatMins(totalMonthMins);
+    }
+
+    // ======= EXPORT CSV =======
+    function exportCSV() {
+      const data = loadData();
+      const filterMonth = document.getElementById("filterMonth").value;
+      const filterEmp = document.getElementById("filterEmp").value;
+
+      let csv = "\uFEFFDate;Employé;Entrée;Départ Déjeuner;Retour Déjeuner;Sortie;Pause;Total Net\n";
+      Object.keys(data).sort().forEach(dateKey => {
+        if (filterMonth && !dateKey.startsWith(filterMonth)) return;
+        EMPLOYEES.forEach(emp => {
+          if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
+          const rec = data[dateKey][emp.id];
+          if (!rec) return;
+          const { lunchMins, netMins } = calcRecord(rec);
+          const [y, m, d] = dateKey.split("-");
+          csv += `${d}/${m}/${y};${emp.name};${rec.in || ""};${rec.lunchOut || ""};${rec.lunchIn || ""};${rec.out || ""};${formatMins(lunchMins)};${formatMins(netMins)}\n`;
+        });
+      });
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `LUNA_MARKET_Pointage_${filterMonth || "Complet"}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ======= INIT =======
+    (function init() {
+      updateClock();
+      setInterval(updateClock, 1000);
+
+      // Default month filter = current month
+      const now = new Date();
+      document.getElementById("filterMonth").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+
+      // Populate employee filter
+      const sel = document.getElementById("filterEmp");
+      EMPLOYEES.forEach(emp => {
+        const opt = document.createElement("option");
+        opt.value = emp.id;
+        opt.textContent = emp.name;
+        sel.appendChild(opt);
+      });
+
+      renderPointage();
+    })();
+  </script>
+</body>
+</html>
