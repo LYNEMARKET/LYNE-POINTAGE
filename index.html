@@ -1344,7 +1344,7 @@
           entries.push({ dateKey, emp, note: empLeaves[dateKey].note || "" });
         });
       });
-      entries.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+      entries.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
       if (entries.length === 0) {
         listBody.innerHTML = `<tr><td colspan="4" style="color:var(--muted); padding:14px;">Aucun congé enregistré pour ${selectedYear}.</td></tr>`;
