@@ -807,8 +807,8 @@
           const key = `${dateKey}__${empId}`;
           if (deleted.has(key) && !dayLocal[empId]) return;
           const combined = {
-            ...(dayCloud[empId] || {}),
-            ...(dayLocal[empId] || {})
+            ...(dayLocal[empId] || {}),
+            ...(dayCloud[empId] || {})
           };
           if (combined.in || combined.lunchOut || combined.lunchIn || combined.out) {
             dayMerged[empId] = combined;
