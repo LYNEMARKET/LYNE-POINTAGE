@@ -433,9 +433,17 @@
           </div>
           <div class="filters-bar">
             <select id="leaveEmpSelect" style="min-width:140px;" onchange="renderLeaveSummary()"></select>
-            <input type="date" id="leaveDateInput" />
-            <input type="text" id="leaveNoteInput" placeholder="Note (optionnel)" style="flex:1; min-width:150px;" />
-            <button type="button" class="btn btn-navy" onclick="addLeaveDay()">+ Ajouter congé</button>
+            <label style="font-size:0.78rem; font-weight:700; color:var(--muted); display:inline-flex; align-items:center; gap:4px;">
+              Du <input type="date" id="leaveStartInput" onchange="updateLeaveRangePreview()" />
+            </label>
+            <label style="font-size:0.78rem; font-weight:700; color:var(--muted); display:inline-flex; align-items:center; gap:4px;">
+              Au <input type="date" id="leaveEndInput" onchange="updateLeaveRangePreview()" />
+            </label>
+            <span id="leaveRangeCount" class="badge badge-indigo" style="margin:0;">1 jour</span>
+          </div>
+          <div class="filters-bar">
+            <input type="text" id="leaveNoteInput" placeholder="Note (optionnel, ex: congé annuel)" style="flex:1; min-width:180px;" />
+            <button type="button" class="btn btn-navy" onclick="addLeaveRange()">+ Ajouter période</button>
           </div>
           <div class="table-wrap" style="margin-bottom:10px;">
             <table style="min-width:460px;">
@@ -821,7 +829,10 @@
 
     function getStatusInfo(rec, emp) {
       const isOff = new Date().getDay() === emp.offDay;
+      const leaves = typeof loadLeaves === "function" ? loadLeaves() : {};
+      const isOnLeaveToday = Boolean(leaves[emp.id] && leaves[emp.id][getTodayKey()]);
       if (!rec || (!rec.in && !rec.lunchOut && !rec.lunchIn && !rec.out)) {
+        if (isOnLeaveToday) return { label: "Congé", cls: "badge-indigo" };
         return isOff ? { label: "Repos", cls: "badge-red" } : { label: "Absent", cls: "badge-gray" };
       }
       if (rec.out) return { label: "Terminé", cls: "badge-indigo" };
@@ -953,8 +964,9 @@
         const hasData = json.data && typeof json.data === "object";
         const hasEmpPins = json.employeePins && typeof json.employeePins === "object" && Object.keys(json.employeePins).length > 0;
         const hasAdminPin = Boolean(json.adminPin);
+        const hasLeaves = json.leaves && typeof json.leaves === "object";
 
-        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin)) {
+        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin || hasLeaves)) {
           if (hasData) saveData(json.data);
           if (hasEmpPins) localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
           if (json.leaves && typeof json.leaves === "object") localStorage.setItem(LEAVES_KEY, JSON.stringify(json.leaves));
@@ -1212,21 +1224,72 @@
     function saveLeaves(leaves) {
       localStorage.setItem(LEAVES_KEY, JSON.stringify(leaves));
     }
-    function addLeaveDay() {
+    function parseLocalDateKey(dateKey) {
+      if (!dateKey || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return null;
+      const [y, m, d] = dateKey.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+    function formatLocalDateKey(dateObj) {
+      return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
+    }
+    function getDateRangeKeys(startKey, endKey) {
+      const s = parseLocalDateKey(startKey);
+      const e = parseLocalDateKey(endKey);
+      if (!s || !e || e < s) return [];
+      const keys = [];
+      const cur = new Date(s.getTime());
+      let guard = 0;
+      while (cur <= e && guard < 366) {
+        keys.push(formatLocalDateKey(cur));
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+      return keys;
+    }
+    function updateLeaveRangePreview() {
+      const badge = document.getElementById("leaveRangeCount");
+      const startVal = document.getElementById("leaveStartInput")?.value || "";
+      const endVal = document.getElementById("leaveEndInput")?.value || "";
+      if (!badge) return;
+      if (!startVal || !endVal) {
+        badge.textContent = "0 jour";
+        badge.className = "badge badge-gray";
+        return;
+      }
+      const keys = getDateRangeKeys(startVal, endVal);
+      if (keys.length === 0) {
+        badge.textContent = "Date fin < début";
+        badge.className = "badge badge-red";
+        return;
+      }
+      badge.textContent = `${keys.length} jour${keys.length > 1 ? "s" : ""}`;
+      badge.className = "badge badge-indigo";
+    }
+    function addLeaveRange() {
       const empId = document.getElementById("leaveEmpSelect").value;
-      const dateVal = document.getElementById("leaveDateInput").value;
+      const startVal = document.getElementById("leaveStartInput").value;
+      const endVal = document.getElementById("leaveEndInput").value || startVal;
       const noteVal = document.getElementById("leaveNoteInput").value.trim();
-      if (!empId || !dateVal) {
-        showToast("Choisissez l'employé et la date");
+      if (!empId || empId === "ALL") {
+        showToast("Choisissez un employé précis");
+        return;
+      }
+      const keys = getDateRangeKeys(startVal, endVal);
+      if (keys.length === 0) {
+        showToast("Vérifiez les dates (Du / Au)");
         return;
       }
       const leaves = loadLeaves();
       if (!leaves[empId]) leaves[empId] = {};
-      leaves[empId][dateVal] = { note: noteVal || "Congé annuel" };
+      const labelNote = noteVal || (keys.length > 1 ? `Congé (${startVal} → ${endVal})` : "Congé annuel");
+      keys.forEach(dKey => {
+        leaves[empId][dKey] = { note: labelNote };
+      });
       saveLeaves(leaves);
       document.getElementById("leaveNoteInput").value = "";
       const emp = EMPLOYEES.find(e => e.id === empId);
-      showToast(`🏖️ Congé ajouté : ${emp ? emp.name : empId} (${dateVal})`);
+      showToast(`🏖️ ${keys.length}j ajoutés pour ${emp ? emp.name : empId}`);
+      renderPointage();
       renderLeaveSummary();
       sendToCloud({ action: "save_leaves", leaves: leaves });
     }
@@ -1236,6 +1299,7 @@
         delete leaves[empId][dateKey];
         if (Object.keys(leaves[empId]).length === 0) delete leaves[empId];
         saveLeaves(leaves);
+        renderPointage();
         renderLeaveSummary();
         showToast("🗑️ Congé supprimé");
         sendToCloud({ action: "save_leaves", leaves: leaves });
@@ -1515,8 +1579,12 @@
       const sel = document.getElementById("filterEmp");
       const pinSel = document.getElementById("pinEmpSelect");
       const leaveSel = document.getElementById("leaveEmpSelect");
-      const leaveDateInput = document.getElementById("leaveDateInput");
-      if (leaveDateInput) leaveDateInput.value = getTodayKey();
+      const leaveStartInput = document.getElementById("leaveStartInput");
+      const leaveEndInput = document.getElementById("leaveEndInput");
+      const todayKey = getTodayKey();
+      if (leaveStartInput) leaveStartInput.value = todayKey;
+      if (leaveEndInput) leaveEndInput.value = todayKey;
+      updateLeaveRangePreview();
       if (leaveSel) {
         const allOpt = document.createElement("option");
         allOpt.value = "ALL";
