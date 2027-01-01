@@ -427,6 +427,46 @@
         </div>
 
         <div class="card no-print">
+          <div class="section-title">
+            <span>🏖️ Congés Annuels (30j / an)</span>
+            <span style="font-size:0.75rem; color:var(--muted);">Admin uniquement</span>
+          </div>
+          <div class="filters-bar">
+            <select id="leaveEmpSelect" style="min-width:140px;" onchange="renderLeaveSummary()"></select>
+            <input type="date" id="leaveDateInput" />
+            <input type="text" id="leaveNoteInput" placeholder="Note (optionnel)" style="flex:1; min-width:150px;" />
+            <button type="button" class="btn btn-navy" onclick="addLeaveDay()">+ Ajouter congé</button>
+          </div>
+          <div class="table-wrap" style="margin-bottom:10px;">
+            <table style="min-width:460px;">
+              <thead>
+                <tr>
+                  <th class="left">Employé</th>
+                  <th>Quota annuel</th>
+                  <th>Pris (mois)</th>
+                  <th>Pris (année)</th>
+                  <th>Restant</th>
+                </tr>
+              </thead>
+              <tbody id="leaveSummaryBody"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:360px;">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th class="left">Employé</th>
+                  <th class="left">Note</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="leaveListBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card no-print">
           <div class="section-title"><span>Paramètres Google Sheet, Retards & PIN</span></div>
           <div class="filters-bar">
             <input type="url" id="scriptUrlInput" placeholder="Lien Apps Script (.../exec)" style="flex:1; min-width:220px;" />
@@ -510,6 +550,8 @@
     const LATE_MORNING_KEY = "LYNE_market_late_morning_v1";
     const LATE_AFTERNOON_KEY = "LYNE_market_late_afternoon_v1";
     const DAILY_BASE_CAP_MINS = 480; // 8h net base cap for normal shifts
+    const ANNUAL_LEAVE_QUOTA = 30;
+    const LEAVES_KEY = "LYNE_market_leaves_v1";
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
@@ -616,6 +658,7 @@
         data: loadData(),
         adminPin: getPin(),
         employeePins: getEmployeePins(),
+        leaves: loadLeaves(),
         lateCheckEnabled: isLateCheckEnabled(),
         lateMorning: getMorningLateThreshold(),
         lateAfternoon: getAfternoonLateThreshold(),
@@ -643,6 +686,9 @@
           if (parsed.adminPin) localStorage.setItem(PIN_KEY, String(parsed.adminPin));
           if (parsed.employeePins && typeof parsed.employeePins === "object") {
             localStorage.setItem(EMP_PINS_KEY, JSON.stringify(parsed.employeePins));
+          }
+          if (parsed.leaves && typeof parsed.leaves === "object") {
+            localStorage.setItem(LEAVES_KEY, JSON.stringify(parsed.leaves));
           }
           if (typeof parsed.lateCheckEnabled === "boolean") {
             localStorage.setItem(LATE_ENABLED_KEY, String(parsed.lateCheckEnabled));
@@ -704,6 +750,7 @@
     }
     function saveQueue(q) {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+      renderLeaveSummary();
       updateQueueBadge();
     }
     function updateQueueBadge() {
@@ -910,6 +957,7 @@
         if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin)) {
           if (hasData) saveData(json.data);
           if (hasEmpPins) localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
+          if (json.leaves && typeof json.leaves === "object") localStorage.setItem(LEAVES_KEY, JSON.stringify(json.leaves));
           if (hasAdminPin) localStorage.setItem(PIN_KEY, String(json.adminPin));
           renderPointage();
           if (isUnlocked) {
@@ -1156,6 +1204,101 @@
       });
     }
 
+
+    function loadLeaves() {
+      try { return JSON.parse(localStorage.getItem(LEAVES_KEY) || "{}"); }
+      catch (e) { return {}; }
+    }
+    function saveLeaves(leaves) {
+      localStorage.setItem(LEAVES_KEY, JSON.stringify(leaves));
+    }
+    function addLeaveDay() {
+      const empId = document.getElementById("leaveEmpSelect").value;
+      const dateVal = document.getElementById("leaveDateInput").value;
+      const noteVal = document.getElementById("leaveNoteInput").value.trim();
+      if (!empId || !dateVal) {
+        showToast("Choisissez l'employé et la date");
+        return;
+      }
+      const leaves = loadLeaves();
+      if (!leaves[empId]) leaves[empId] = {};
+      leaves[empId][dateVal] = { note: noteVal || "Congé annuel" };
+      saveLeaves(leaves);
+      document.getElementById("leaveNoteInput").value = "";
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      showToast(`🏖️ Congé ajouté : ${emp ? emp.name : empId} (${dateVal})`);
+      renderLeaveSummary();
+      sendToCloud({ action: "save_leaves", leaves: leaves });
+    }
+    function deleteLeaveDay(empId, dateKey) {
+      const leaves = loadLeaves();
+      if (leaves[empId] && leaves[empId][dateKey]) {
+        delete leaves[empId][dateKey];
+        if (Object.keys(leaves[empId]).length === 0) delete leaves[empId];
+        saveLeaves(leaves);
+        renderLeaveSummary();
+        showToast("🗑️ Congé supprimé");
+        sendToCloud({ action: "save_leaves", leaves: leaves });
+      }
+    }
+    function renderLeaveSummary() {
+      const sumBody = document.getElementById("leaveSummaryBody");
+      const listBody = document.getElementById("leaveListBody");
+      if (!sumBody || !listBody) return;
+
+      const filterMonth = document.getElementById("filterMonth").value || getTodayKey().slice(0, 7);
+      const selectedYear = filterMonth.slice(0, 4);
+      const selectedEmp = document.getElementById("leaveEmpSelect").value || "ALL";
+      const leaves = loadLeaves();
+
+      sumBody.innerHTML = "";
+      EMPLOYEES.forEach(emp => {
+        const empLeaves = leaves[emp.id] || {};
+        const dates = Object.keys(empLeaves);
+        const takenMonth = dates.filter(d => d.startsWith(filterMonth)).length;
+        const takenYear = dates.filter(d => d.startsWith(selectedYear)).length;
+        const remaining = ANNUAL_LEAVE_QUOTA - takenYear;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="left"><strong>${emp.name}</strong></td>
+          <td>${ANNUAL_LEAVE_QUOTA}j</td>
+          <td><span class="badge badge-indigo" style="margin:0;">${takenMonth}j</span></td>
+          <td><span class="badge badge-amber" style="margin:0;">${takenYear}j</span></td>
+          <td><span class="badge ${remaining <= 5 ? "badge-red" : "badge-green"}" style="margin:0;">${remaining}j</span></td>
+        `;
+        sumBody.appendChild(tr);
+      });
+
+      listBody.innerHTML = "";
+      const entries = [];
+      EMPLOYEES.forEach(emp => {
+        if (selectedEmp !== "ALL" && emp.id !== selectedEmp) return;
+        const empLeaves = leaves[emp.id] || {};
+        Object.keys(empLeaves).forEach(dateKey => {
+          if (!dateKey.startsWith(selectedYear)) return;
+          entries.push({ dateKey, emp, note: empLeaves[dateKey].note || "" });
+        });
+      });
+      entries.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+
+      if (entries.length === 0) {
+        listBody.innerHTML = `<tr><td colspan="4" style="color:var(--muted); padding:14px;">Aucun congé enregistré pour ${selectedYear}.</td></tr>`;
+        return;
+      }
+      entries.forEach(item => {
+        const [y, m, d] = item.dateKey.split("-");
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${d}/${m}/${y}</td>
+          <td class="left"><strong>${item.emp.name}</strong></td>
+          <td class="left">${item.note}</td>
+          <td><button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="deleteLeaveDay('${item.emp.id}','${item.dateKey}')">✕</button></td>
+        `;
+        listBody.appendChild(tr);
+      });
+    }
+
     function getPin() { return localStorage.getItem(PIN_KEY) || "1234"; }
     function checkPin() {
       if (document.getElementById("pinInput").value.trim() === getPin()) {
@@ -1371,6 +1514,15 @@
 
       const sel = document.getElementById("filterEmp");
       const pinSel = document.getElementById("pinEmpSelect");
+      const leaveSel = document.getElementById("leaveEmpSelect");
+      const leaveDateInput = document.getElementById("leaveDateInput");
+      if (leaveDateInput) leaveDateInput.value = getTodayKey();
+      if (leaveSel) {
+        const allOpt = document.createElement("option");
+        allOpt.value = "ALL";
+        allOpt.textContent = "Tous les employés";
+        leaveSel.appendChild(allOpt);
+      }
       EMPLOYEES.forEach(emp => {
         const opt = document.createElement("option");
         opt.value = emp.id;
@@ -1381,6 +1533,13 @@
         opt2.value = emp.id;
         opt2.textContent = emp.name;
         pinSel.appendChild(opt2);
+
+        if (leaveSel) {
+          const opt3 = document.createElement("option");
+          opt3.value = emp.id;
+          opt3.textContent = emp.name;
+          leaveSel.appendChild(opt3);
+        }
       });
 
       renderPointage();
