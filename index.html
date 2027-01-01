@@ -338,7 +338,7 @@
         <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
         <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()" />
         <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
-        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">
+        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);"></p>
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -429,9 +429,15 @@
             <button class="btn btn-navy" onclick="saveScriptUrl()">Enregistrer lien</button>
           </div>
           <div class="filters-bar">
-            <span style="font-size:0.82rem; color:var(--muted);">Heure limite retard :</span>
-            <input type="time" id="lateThresholdInput" value="08:15" />
-            <button class="btn btn-outline" onclick="saveLateThreshold()">Enregistrer heure</button>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:700; color:var(--navy); cursor:pointer;">
+              <input type="checkbox" id="lateCheckEnabled" checked onchange="saveShiftThresholds()" />
+              Activer limite retard
+            </label>
+            <span style="font-size:0.82rem; color:var(--muted);">Matin :</span>
+            <input type="time" id="lateMorningInput" value="08:15" />
+            <span style="font-size:0.82rem; color:var(--muted);">Après-midi :</span>
+            <input type="time" id="lateAfternoonInput" value="13:45" />
+            <button type="button" class="btn btn-outline" onclick="saveShiftThresholds()">Enregistrer shifts</button>
           </div>
           <div class="filters-bar">
             <input type="text" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN admin" maxlength="6" style="width:160px;" onkeydown="if(event.key==='Enter') changePin()" />
@@ -496,7 +502,9 @@
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
     const URL_KEY = "LYNE_market_script_url_v1";
     const QUEUE_KEY = "LYNE_market_sync_queue_v1";
-    const LATE_KEY = "LYNE_market_late_threshold_v1";
+    const LATE_ENABLED_KEY = "LYNE_market_late_enabled_v1";
+    const LATE_MORNING_KEY = "LYNE_market_late_morning_v1";
+    const LATE_AFTERNOON_KEY = "LYNE_market_late_afternoon_v1";
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
@@ -504,21 +512,38 @@
     let isFlushingQueue = false;
     let editingTarget = null;
 
-    function getLateThreshold() {
-      return localStorage.getItem(LATE_KEY) || "08:15";
+    function isLateCheckEnabled() {
+      const saved = localStorage.getItem(LATE_ENABLED_KEY);
+      return saved === null ? true : saved === "true";
     }
-    function saveLateThreshold() {
-      const val = document.getElementById("lateThresholdInput").value;
-      if (!val) return;
-      localStorage.setItem(LATE_KEY, val);
-      showToast(`✅ Heure limite retard : ${val}`);
+    function getMorningLateThreshold() {
+      return localStorage.getItem(LATE_MORNING_KEY) || "08:15";
+    }
+    function getAfternoonLateThreshold() {
+      return localStorage.getItem(LATE_AFTERNOON_KEY) || "13:45";
+    }
+    function saveShiftThresholds() {
+      const enabledEl = document.getElementById("lateCheckEnabled");
+      const mVal = document.getElementById("lateMorningInput").value;
+      const aVal = document.getElementById("lateAfternoonInput").value;
+
+      if (enabledEl) localStorage.setItem(LATE_ENABLED_KEY, String(enabledEl.checked));
+      if (mVal) localStorage.setItem(LATE_MORNING_KEY, mVal);
+      if (aVal) localStorage.setItem(LATE_AFTERNOON_KEY, aVal);
+
+      showToast(enabledEl && enabledEl.checked ? "✅ Limite retard activée" : "⏸️ Limite retard désactivée");
       renderPointage();
       if (isUnlocked) renderDashboard();
     }
     function isLateEntry(inTime) {
+      if (!isLateCheckEnabled()) return false;
       const tIn = toMinutes(inTime);
-      const tLim = toMinutes(getLateThreshold());
-      return tIn !== null && tLim !== null && tIn > tLim;
+      if (tIn === null) return false;
+
+      const noon = toMinutes("11:00");
+      const limitStr = tIn < noon ? getMorningLateThreshold() : getAfternoonLateThreshold();
+      const tLim = toMinutes(limitStr);
+      return tLim !== null && tIn > tLim;
     }
 
     function getEmployeePins() {
@@ -584,7 +609,9 @@
         data: loadData(),
         adminPin: getPin(),
         employeePins: getEmployeePins(),
-        lateThreshold: getLateThreshold(),
+        lateCheckEnabled: isLateCheckEnabled(),
+        lateMorning: getMorningLateThreshold(),
+        lateAfternoon: getAfternoonLateThreshold(),
         scriptUrl: getScriptUrl()
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
@@ -610,9 +637,17 @@
           if (parsed.employeePins && typeof parsed.employeePins === "object") {
             localStorage.setItem(EMP_PINS_KEY, JSON.stringify(parsed.employeePins));
           }
-          if (parsed.lateThreshold) {
-            localStorage.setItem(LATE_KEY, String(parsed.lateThreshold));
-            document.getElementById("lateThresholdInput").value = parsed.lateThreshold;
+          if (typeof parsed.lateCheckEnabled === "boolean") {
+            localStorage.setItem(LATE_ENABLED_KEY, String(parsed.lateCheckEnabled));
+            document.getElementById("lateCheckEnabled").checked = parsed.lateCheckEnabled;
+          }
+          if (parsed.lateMorning) {
+            localStorage.setItem(LATE_MORNING_KEY, String(parsed.lateMorning));
+            document.getElementById("lateMorningInput").value = parsed.lateMorning;
+          }
+          if (parsed.lateAfternoon) {
+            localStorage.setItem(LATE_AFTERNOON_KEY, String(parsed.lateAfternoon));
+            document.getElementById("lateAfternoonInput").value = parsed.lateAfternoon;
           }
           if (parsed.scriptUrl && String(parsed.scriptUrl).startsWith("http")) {
             localStorage.setItem(URL_KEY, String(parsed.scriptUrl));
@@ -1204,7 +1239,9 @@
       const now = new Date();
       document.getElementById("filterMonth").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
       document.getElementById("scriptUrlInput").value = getScriptUrl();
-      document.getElementById("lateThresholdInput").value = getLateThreshold();
+      document.getElementById("lateCheckEnabled").checked = isLateCheckEnabled();
+      document.getElementById("lateMorningInput").value = getMorningLateThreshold();
+      document.getElementById("lateAfternoonInput").value = getAfternoonLateThreshold();
 
       const sel = document.getElementById("filterEmp");
       const pinSel = document.getElementById("pinEmpSelect");
