@@ -1108,16 +1108,23 @@
       tbody.innerHTML = "";
       EMPLOYEES.forEach(emp => {
         const rec = todayData[emp.id] || {};
-        const { netMins } = calcRecord(rec);
+        const { netMins, suppMins } = calcRecord(rec);
         const st = getStatusInfo(rec, emp);
         const tr = document.createElement("tr");
+        const isReposSupp = rec.suppType === "repos_supp";
+        const isHeuresSupp = rec.suppType === "heures_supp";
+        const suppBadge = isReposSupp
+          ? ' <span class="badge badge-indigo" style="margin:0;">Repos Supp</span>'
+          : (isHeuresSupp ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : "");
+        const suppText = suppMins !== null ? ` <small style="color:var(--indigo); font-weight:700;">(+${formatMins(suppMins)})</small>` : "";
+        const totalDisplay = isReposSupp ? (suppMins !== null ? formatMins(suppMins) : formatMins(netMins)) : formatMins(netMins);
         tr.innerHTML = `
-          <td class="left"><strong>${emp.name}</strong></td>
+          <td class="left"><strong>${emp.name}</strong>${suppBadge}</td>
           <td>${rec.in || "--"}</td>
           <td>${rec.lunchOut || "--"}</td>
           <td>${rec.lunchIn || "--"}</td>
           <td>${rec.out || "--"}</td>
-          <td><strong>${formatMins(netMins)}</strong></td>
+          <td><strong>${totalDisplay}</strong>${!isReposSupp ? suppText : ""}</td>
           <td><span class="badge ${st.cls}">${st.label}</span></td>
         `;
         tbody.appendChild(tr);
