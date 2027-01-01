@@ -354,9 +354,13 @@
             <div class="kpi-val" id="kpiHours">0h00</div>
             <div class="kpi-lbl">Heures base (mois)</div>
           </div>
-          <div class="kpi-card" style="grid-column: span 2;">
-            <div class="kpi-val" id="kpiSupp" style="color:var(--indigo);">0h00</div>
-            <div class="kpi-lbl">Supplémentaire (mois – séparé)</div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiHeuresSupp" style="color:var(--green);">0h00</div>
+            <div class="kpi-lbl">Heures Supp (mois)</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-val" id="kpiJoursSupp" style="color:var(--indigo);">0h00</div>
+            <div class="kpi-lbl">Jours Supp / Repos (mois)</div>
           </div>
         </div>
 
@@ -1117,14 +1121,15 @@
           ? ' <span class="badge badge-indigo" style="margin:0;">Repos Supp</span>'
           : (isHeuresSupp ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : "");
         const suppText = suppMins !== null ? ` <small style="color:var(--indigo); font-weight:700;">(+${formatMins(suppMins)})</small>` : "";
-        const totalDisplay = isReposSupp ? (suppMins !== null ? formatMins(suppMins) : formatMins(netMins)) : formatMins(netMins);
+        const totalDisplay = isReposSupp ? "--" : formatMins(netMins);
+        const reposSuppDisplay = isReposSupp ? ` <small style="color:var(--indigo); font-weight:700;">(Repos: ${suppMins !== null ? formatMins(suppMins) : formatMins(netMins)})</small>` : "";
         tr.innerHTML = `
           <td class="left"><strong>${emp.name}</strong>${suppBadge}</td>
           <td>${rec.in || "--"}</td>
           <td>${rec.lunchOut || "--"}</td>
           <td>${rec.lunchIn || "--"}</td>
           <td>${rec.out || "--"}</td>
-          <td><strong>${totalDisplay}</strong>${!isReposSupp ? suppText : ""}</td>
+          <td><strong>${totalDisplay}</strong>${!isReposSupp ? suppText : reposSuppDisplay}</td>
           <td><span class="badge ${st.cls}">${st.label}</span></td>
         `;
         tbody.appendChild(tr);
@@ -1204,7 +1209,7 @@
 
       const tbody = document.getElementById("historyTableBody");
       tbody.innerHTML = "";
-      let totalMonthMins = 0, totalMonthSuppMins = 0, rowCount = 0;
+      let totalMonthMins = 0, totalMonthHeuresSuppMins = 0, totalMonthJoursSuppMins = 0, rowCount = 0;
 
       Object.keys(data).sort().reverse().forEach(dateKey => {
         if (filterMonth && !dateKey.startsWith(filterMonth)) return;
@@ -1213,16 +1218,22 @@
           if (!rec) return;
           const { lunchMins, netMins, suppMins } = calcRecord(rec);
           const isReposSupp = rec.suppType === "repos_supp";
+          const isHeuresSupp = rec.suppType === "heures_supp";
+
+          const effectiveSuppMins = suppMins !== null ? suppMins : (isReposSupp && netMins !== null ? netMins : 0);
+          const effectiveBaseMins = isReposSupp ? 0 : (netMins !== null ? netMins : 0);
 
           if (!isReposSupp && (rec.in || rec.out)) summaryStats[emp.id].days += 1;
           if (!isReposSupp && rec.in && isLateEntry(rec.in)) summaryStats[emp.id].lates += 1;
           if (!isReposSupp && lunchMins !== null) summaryStats[emp.id].lunchMins += lunchMins;
-          if (!isReposSupp && netMins !== null) summaryStats[emp.id].netMins += netMins;
-          if (suppMins !== null) summaryStats[emp.id].suppMins += suppMins;
+          if (effectiveBaseMins > 0) summaryStats[emp.id].netMins += effectiveBaseMins;
+          if (effectiveSuppMins > 0) summaryStats[emp.id].suppMins += effectiveSuppMins;
 
           if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
-          if (!isReposSupp && netMins !== null) totalMonthMins += netMins;
-          if (suppMins !== null) totalMonthSuppMins += suppMins;
+          if (effectiveBaseMins > 0) totalMonthMins += effectiveBaseMins;
+          if (isReposSupp && effectiveSuppMins > 0) totalMonthJoursSuppMins += effectiveSuppMins;
+          else if (isHeuresSupp && effectiveSuppMins > 0) totalMonthHeuresSuppMins += effectiveSuppMins;
+          else if (suppMins !== null && suppMins > 0) totalMonthHeuresSuppMins += suppMins;
 
           const [y, m, d] = dateKey.split("-");
           const tr = document.createElement("tr");
@@ -1280,7 +1291,8 @@
       document.getElementById("kpiLunch").textContent = lunch;
       document.getElementById("kpiDone").textContent = done;
       document.getElementById("kpiHours").textContent = formatMins(totalMonthMins);
-      document.getElementById("kpiSupp").textContent = formatMins(totalMonthSuppMins);
+      document.getElementById("kpiHeuresSupp").textContent = formatMins(totalMonthHeuresSuppMins);
+      document.getElementById("kpiJoursSupp").textContent = formatMins(totalMonthJoursSuppMins);
       updateQueueBadge();
     }
 
