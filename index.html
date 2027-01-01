@@ -509,6 +509,7 @@
     const LATE_ENABLED_KEY = "LYNE_market_late_enabled_v1";
     const LATE_MORNING_KEY = "LYNE_market_late_morning_v1";
     const LATE_AFTERNOON_KEY = "LYNE_market_late_afternoon_v1";
+    const DAILY_BASE_CAP_MINS = 480; // 8h net base cap for normal shifts
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
@@ -760,7 +761,15 @@
         suppMins = tSE >= tSS ? (tSE - tSS) : (tSE + 1440 - tSS);
       }
 
-      return { lunchMins, netMins, suppMins };
+      const stype = rec.suppType || "normal";
+      let autoSuppMins = 0;
+      let baseCappedMins = netMins;
+      if (stype === "normal" && suppMins === null && netMins !== null && netMins > DAILY_BASE_CAP_MINS) {
+        autoSuppMins = netMins - DAILY_BASE_CAP_MINS;
+        baseCappedMins = DAILY_BASE_CAP_MINS;
+      }
+
+      return { lunchMins, netMins, baseCappedMins, suppMins, autoSuppMins };
     }
 
     function getStatusInfo(rec, emp) {
@@ -1121,16 +1130,18 @@
       tbody.innerHTML = "";
       EMPLOYEES.forEach(emp => {
         const rec = todayData[emp.id] || {};
-        const { netMins, suppMins } = calcRecord(rec);
+        const { netMins, baseCappedMins, suppMins, autoSuppMins } = calcRecord(rec);
         const st = getStatusInfo(rec, emp);
         const tr = document.createElement("tr");
         const isReposSupp = rec.suppType === "repos_supp";
         const isHeuresSupp = rec.suppType === "heures_supp";
+        const effectiveAutoSupp = (!isReposSupp && !isHeuresSupp) ? autoSuppMins : 0;
         const suppBadge = isReposSupp
           ? ' <span class="badge badge-indigo" style="margin:0;">Repos Supp</span>'
-          : (isHeuresSupp ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : "");
-        const suppText = suppMins !== null ? ` <small style="color:var(--indigo); font-weight:700;">(+${formatMins(suppMins)})</small>` : "";
-        const totalDisplay = isReposSupp ? "--" : formatMins(netMins);
+          : (isHeuresSupp ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : (effectiveAutoSupp > 0 ? ' <span class="badge badge-green" style="margin:0;">Auto +Supp</span>' : ""));
+        const suppValText = suppMins !== null ? formatMins(suppMins) : (effectiveAutoSupp > 0 ? formatMins(effectiveAutoSupp) : "");
+        const suppText = suppValText ? ` <small style="color:var(--indigo); font-weight:700;">(+${suppValText})</small>` : "";
+        const totalDisplay = isReposSupp ? "--" : formatMins(baseCappedMins);
         const reposSuppDisplay = isReposSupp ? ` <small style="color:var(--indigo); font-weight:700;">(Repos: ${suppMins !== null ? formatMins(suppMins) : formatMins(netMins)})</small>` : "";
         tr.innerHTML = `
           <td class="left"><strong>${emp.name}</strong>${suppBadge}</td>
@@ -1225,12 +1236,16 @@
         EMPLOYEES.forEach(emp => {
           const rec = data[dateKey][emp.id];
           if (!rec) return;
-          const { lunchMins, netMins, suppMins } = calcRecord(rec);
+          const { lunchMins, netMins, baseCappedMins, suppMins, autoSuppMins } = calcRecord(rec);
           const isReposSupp = rec.suppType === "repos_supp";
           const isHeuresSupp = rec.suppType === "heures_supp";
 
-          const effectiveSuppMins = suppMins !== null ? suppMins : (isReposSupp && netMins !== null ? netMins : 0);
-          const effectiveBaseMins = isReposSupp ? 0 : (netMins !== null ? netMins : 0);
+          const effectiveSuppMins = suppMins !== null
+            ? suppMins
+            : (isReposSupp && netMins !== null ? netMins : autoSuppMins);
+          const effectiveBaseMins = isReposSupp
+            ? 0
+            : (baseCappedMins !== null ? baseCappedMins : 0);
 
           if (!isReposSupp && (rec.in || rec.out)) summaryStats[emp.id].days += 1;
           if (!isReposSupp && rec.in && isLateEntry(rec.in)) summaryStats[emp.id].lates += 1;
@@ -1241,17 +1256,20 @@
           if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
           if (effectiveBaseMins > 0) totalMonthMins += effectiveBaseMins;
           if (isReposSupp && effectiveSuppMins > 0) totalMonthJoursSuppMins += effectiveSuppMins;
-          else if (isHeuresSupp && effectiveSuppMins > 0) totalMonthHeuresSuppMins += effectiveSuppMins;
-          else if (suppMins !== null && suppMins > 0) totalMonthHeuresSuppMins += suppMins;
+          else if ((isHeuresSupp || autoSuppMins > 0 || (suppMins !== null && suppMins > 0)) && effectiveSuppMins > 0) {
+            totalMonthHeuresSuppMins += effectiveSuppMins;
+          }
 
           const [y, m, d] = dateKey.split("-");
           const tr = document.createElement("tr");
           const lateMark = (!isReposSupp && rec.in && isLateEntry(rec.in)) ? ' <span class="badge badge-amber" style="margin:0;">Retard</span>' : "";
           const suppBadge = isReposSupp
             ? ' <span class="badge badge-indigo" style="margin:0;">Repos Supp</span>'
-            : (rec.suppType === "heures_supp" ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : "");
-          const baseDisplay = isReposSupp ? "--" : formatMins(netMins);
-          const suppDisplay = suppMins !== null ? formatMins(suppMins) : (isReposSupp && netMins !== null ? formatMins(netMins) : "--");
+            : (rec.suppType === "heures_supp"
+              ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>'
+              : (autoSuppMins > 0 ? ' <span class="badge badge-green" style="margin:0;">Auto +Supp</span>' : ""));
+          const baseDisplay = isReposSupp ? "--" : formatMins(baseCappedMins);
+          const suppDisplay = effectiveSuppMins > 0 ? formatMins(effectiveSuppMins) : "--";
 
           tr.innerHTML = `
             <td>${d}/${m}/${y}</td>
