@@ -234,7 +234,7 @@
     <div class="modal-card">
       <h3 style="margin:0 0 6px; color:var(--navy);">🔐 Confirmation PIN</h3>
       <p id="empPinSubtitle" style="margin:0; font-size:0.84rem; color:var(--muted);"></p>
-      <input type="password" id="empPinInput" inputmode="numeric" maxlength="6" placeholder="••••" />
+      <input type="password" id="empPinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') confirmEmpPin(); if(event.key==='Escape') closeEmpPinModal();" />
       <div class="modal-actions">
         <button type="button" class="btn btn-outline" onclick="closeEmpPinModal()">Annuler</button>
         <button type="button" class="btn btn-navy" onclick="confirmEmpPin()">Valider</button>
@@ -316,9 +316,9 @@
       <div id="pinGate" class="card pin-box">
         <h3 style="margin:0 0 6px; color:var(--navy);">🔒 Accès Propriétaire</h3>
         <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
-        <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" />
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()" />
         <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
-        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">Code par défaut : <strong>1234</strong></p>
+        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -386,13 +386,13 @@
             <button class="btn btn-navy" onclick="saveScriptUrl()">Enregistrer lien</button>
           </div>
           <div class="filters-bar">
-            <input type="text" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN admin" maxlength="6" style="width:160px;" />
+            <input type="text" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN admin" maxlength="6" style="width:160px;" onkeydown="if(event.key==='Enter') changePin()" />
             <button class="btn btn-outline" onclick="changePin()">Changer PIN admin</button>
             <button class="btn btn-danger" onclick="clearAllData()">🗑️ Effacer local</button>
           </div>
           <div class="filters-bar" style="margin-top:8px; padding-top:10px; border-top:1px dashed var(--border);">
             <select id="pinEmpSelect" style="min-width:140px;"></select>
-            <input type="text" id="newEmpPinInput" inputmode="numeric" maxlength="6" placeholder="Nouveau PIN employé" style="width:170px;" />
+            <input type="text" id="newEmpPinInput" inputmode="numeric" maxlength="6" placeholder="Nouveau PIN employé" style="width:170px;" onkeydown="if(event.key==='Enter') saveEmployeePin()" />
             <button class="btn btn-navy" onclick="saveEmployeePin()">Enregistrer PIN employé</button>
           </div>
         </div>
@@ -916,21 +916,6 @@
       a.click();
       URL.revokeObjectURL(url);
     }
-
-    document.getElementById("empPinInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") confirmEmpPin();
-      if (e.key === "Escape") closeEmpPinModal();
-      document.getElementById("pinInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") checkPin();
-        document.getElementById("newPinInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") changePin();
-});
-
-document.getElementById("newEmpPinInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") saveEmployeePin();
-});
-});
-    });
 
     window.addEventListener("online", () => {
       flushQueue();
