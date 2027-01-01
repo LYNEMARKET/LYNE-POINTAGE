@@ -298,12 +298,6 @@
             <small id="val-out">--:--</small>
           </button>
         </div>
-
-        <div class="manual-row">
-          <span>Heure manuelle (optionnel) :</span>
-          <input type="time" id="manualTime" />
-          <button class="btn btn-outline" onclick="document.getElementById('manualTime').value=''">Heure actuelle</button>
-        </div>
       </div>
 
       <div class="card">
@@ -954,8 +948,7 @@
     }
 
     function recordPunch(type, emp) {
-      const manual = document.getElementById("manualTime").value;
-      const timeVal = manual ? manual : getNowTime();
+      const timeVal = getNowTime();
       const today = getTodayKey();
       const data = loadData();
       if (!data[today]) data[today] = {};
@@ -964,7 +957,6 @@
       saveData(data);
 
       const labels = { in: "Entrée", lunchOut: "Départ Pause", lunchIn: "Retour Pause", out: "Sortie" };
-      document.getElementById("manualTime").value = "";
       showToast(`✅ ${emp.name} – ${labels[type]} : ${timeVal}`);
       renderPointage();
       if (isUnlocked) renderDashboard();
@@ -1186,9 +1178,12 @@
       sumBody.innerHTML = "";
       EMPLOYEES.forEach(emp => {
         const s = summaryStats[emp.id];
+        const todayRec = todayData[emp.id];
+        const isWorkingNow = Boolean(todayRec && todayRec.in && !todayRec.out && !(todayRec.lunchOut && !todayRec.lunchIn));
+        const nameCellStyle = isWorkingNow ? ' style="background:var(--green-bg); color:var(--green);"' : '';
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="left"><strong>${emp.name}</strong></td>
+          <td class="left"${nameCellStyle}><strong>${emp.name}</strong></td>
           <td>${s.days}</td>
           <td>${s.lates > 0 ? `<span class="badge badge-amber" style="margin:0;">${s.lates}</span>` : "0"}</td>
           <td>${formatMins(s.lunchMins)}</td>
