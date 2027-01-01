@@ -1,0 +1,25 @@
+{
+  "name": "LYNE MARKET – Pointage",
+  "short_name": "LYNE Pointage",
+  "description": "Pointage des employés et tableau de bord LYNE MARKET",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F0F4F8",
+  "theme_color": "#1B365D",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%231B365D'/%3E%3Ctext x='96' y='118' font-family='Arial,sans-serif' font-size='78' font-weight='bold' fill='%23FFFFFF' text-anchor='middle'%3ELM%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%231B365D'/%3E%3Ctext x='256' y='315' font-family='Arial,sans-serif' font-size='210' font-weight='bold' fill='%23FFFFFF' text-anchor='middle'%3ELM%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
