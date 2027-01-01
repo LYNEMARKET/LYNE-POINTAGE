@@ -184,7 +184,7 @@
       display: flex; align-items: center; justify-content: center; z-index: 120; padding: 16px;
     }
     .modal-card {
-      background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 360px;
+      background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 380px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); text-align: center;
     }
     .modal-card input[type="password"] {
@@ -242,6 +242,20 @@
         <label>Départ Pause <input type="time" id="edit-lunchOut" /></label>
         <label>Retour Pause <input type="time" id="edit-lunchIn" /></label>
         <label>Sortie <input type="time" id="edit-out" /></label>
+        <label style="grid-column: span 2;">
+          Supplémentaire (séparé du travail de base)
+          <select id="edit-suppType" style="width:100%;">
+            <option value="normal">Normal (aucun supp)</option>
+            <option value="repos_supp">Jour de repos travaillé (Supp)</option>
+            <option value="heures_supp">Heures Supp (après horaire)</option>
+          </select>
+        </label>
+        <label>Début Supp <input type="time" id="edit-suppStart" /></label>
+        <label>Fin Supp <input type="time" id="edit-suppEnd" /></label>
+        <label style="grid-column: span 2;">
+          Note Supp (optionnel)
+          <input type="text" id="edit-suppNote" placeholder="Ex: inventaire, renfort..." style="width:100%;" />
+        </label>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn btn-outline" onclick="closeEditModal()">Annuler</button>
@@ -338,7 +352,11 @@
           </div>
           <div class="kpi-card">
             <div class="kpi-val" id="kpiHours">0h00</div>
-            <div class="kpi-lbl">Heures (mois)</div>
+            <div class="kpi-lbl">Heures base (mois)</div>
+          </div>
+          <div class="kpi-card" style="grid-column: span 2;">
+            <div class="kpi-val" id="kpiSupp" style="color:var(--indigo);">0h00</div>
+            <div class="kpi-lbl">Supplémentaire (mois – séparé)</div>
           </div>
         </div>
 
@@ -348,14 +366,15 @@
             <span id="queueInfo" class="badge badge-gray">File: 0</span>
           </div>
           <div class="table-wrap">
-            <table style="min-width:460px;">
+            <table style="min-width:520px;">
               <thead>
                 <tr>
                   <th class="left">Employé</th>
                   <th>Jours travaillés</th>
                   <th>Retards</th>
                   <th>Total Pause</th>
-                  <th>Total Net</th>
+                  <th>Base Net</th>
+                  <th>Total Supp</th>
                 </tr>
               </thead>
               <tbody id="summaryTableBody"></tbody>
@@ -393,7 +412,8 @@
                   <th>Retour Pause</th>
                   <th>Sortie</th>
                   <th>Pause</th>
-                  <th>Net</th>
+                  <th>Base Net</th>
+                  <th>Supp</th>
                   <th class="no-print">Action</th>
                 </tr>
               </thead>
@@ -714,7 +734,7 @@
     }
 
     function calcRecord(rec) {
-      if (!rec) return { lunchMins: null, netMins: null };
+      if (!rec) return { lunchMins: null, netMins: null, suppMins: null };
       const tIn = toMinutes(rec.in);
       const tLO = toMinutes(rec.lunchOut);
       const tLI = toMinutes(rec.lunchIn);
@@ -728,7 +748,15 @@
         netMins = (tOut - tIn) - (lunchMins || 0);
         if (netMins < 0) netMins = 0;
       }
-      return { lunchMins, netMins };
+
+      let suppMins = null;
+      const tSS = toMinutes(rec.suppStart);
+      const tSE = toMinutes(rec.suppEnd);
+      if (tSS !== null && tSE !== null) {
+        suppMins = tSE >= tSS ? (tSE - tSS) : (tSE + 1440 - tSS);
+      }
+
+      return { lunchMins, netMins, suppMins };
     }
 
     function getStatusInfo(rec, emp) {
@@ -838,7 +866,7 @@
 
       if (remaining.length === 0) {
         setSyncBadge("Synchronisé", "badge-green");
-        showToast("✅ تم إرسال التسجيلات المؤجلة إلى Sheet و Telegram");
+        showToast("✅ Données en attente envoyées");
         syncFromCloud(false);
       } else {
         setSyncBadge(`En attente (${remaining.length})`, "badge-amber");
@@ -867,16 +895,9 @@
         const hasAdminPin = Boolean(json.adminPin);
 
         if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin)) {
-          if (hasData) {
-            // السحابة هي المصدر المعتمد لتطابق الأجهزة ومنع بقاء السجلات المحذوفة
-            saveData(json.data);
-          }
-          if (hasEmpPins) {
-            localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
-          }
-          if (hasAdminPin) {
-            localStorage.setItem(PIN_KEY, String(json.adminPin));
-          }
+          if (hasData) saveData(json.data);
+          if (hasEmpPins) localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
+          if (hasAdminPin) localStorage.setItem(PIN_KEY, String(json.adminPin));
           renderPointage();
           if (isUnlocked) {
             renderDashboard();
@@ -987,6 +1008,10 @@
       document.getElementById("edit-lunchOut").value = rec.lunchOut || "";
       document.getElementById("edit-lunchIn").value = rec.lunchIn || "";
       document.getElementById("edit-out").value = rec.out || "";
+      document.getElementById("edit-suppType").value = rec.suppType || "normal";
+      document.getElementById("edit-suppStart").value = rec.suppStart || "";
+      document.getElementById("edit-suppEnd").value = rec.suppEnd || "";
+      document.getElementById("edit-suppNote").value = rec.suppNote || "";
       document.getElementById("editModal").classList.remove("hidden");
     }
 
@@ -1008,6 +1033,16 @@
         if (val) newRec[f] = val;
       });
 
+      const suppType = document.getElementById("edit-suppType").value || "normal";
+      const suppStart = document.getElementById("edit-suppStart").value || "";
+      const suppEnd = document.getElementById("edit-suppEnd").value || "";
+      const suppNote = document.getElementById("edit-suppNote").value.trim();
+
+      newRec.suppType = suppType;
+      if (suppStart) newRec.suppStart = suppStart;
+      if (suppEnd) newRec.suppEnd = suppEnd;
+      if (suppNote) newRec.suppNote = suppNote;
+
       data[dateKey][empId] = newRec;
       saveData(data);
       closeEditModal();
@@ -1020,6 +1055,24 @@
           sendToCloud({ action: "punch", date: dateKey, empId, empName, field: f, value: newRec[f] || "" });
         }
       });
+
+      if (
+        suppType !== (oldRec.suppType || "normal") ||
+        suppStart !== (oldRec.suppStart || "") ||
+        suppEnd !== (oldRec.suppEnd || "") ||
+        suppNote !== (oldRec.suppNote || "")
+      ) {
+        sendToCloud({
+          action: "admin_supp",
+          date: dateKey,
+          empId,
+          empName,
+          suppType,
+          suppStart,
+          suppEnd,
+          suppNote
+        });
+      }
     }
 
     function renderPointage() {
@@ -1139,39 +1192,50 @@
 
       const summaryStats = {};
       EMPLOYEES.forEach(emp => {
-        summaryStats[emp.id] = { days: 0, lates: 0, lunchMins: 0, netMins: 0 };
+        summaryStats[emp.id] = { days: 0, lates: 0, lunchMins: 0, netMins: 0, suppMins: 0 };
       });
 
       const tbody = document.getElementById("historyTableBody");
       tbody.innerHTML = "";
-      let totalMonthMins = 0, rowCount = 0;
+      let totalMonthMins = 0, totalMonthSuppMins = 0, rowCount = 0;
 
       Object.keys(data).sort().reverse().forEach(dateKey => {
         if (filterMonth && !dateKey.startsWith(filterMonth)) return;
         EMPLOYEES.forEach(emp => {
           const rec = data[dateKey][emp.id];
           if (!rec) return;
-          const { lunchMins, netMins } = calcRecord(rec);
+          const { lunchMins, netMins, suppMins } = calcRecord(rec);
+          const isReposSupp = rec.suppType === "repos_supp";
 
-          summaryStats[emp.id].days += 1;
-          if (rec.in && isLateEntry(rec.in)) summaryStats[emp.id].lates += 1;
-          if (lunchMins !== null) summaryStats[emp.id].lunchMins += lunchMins;
-          if (netMins !== null) summaryStats[emp.id].netMins += netMins;
+          if (!isReposSupp && (rec.in || rec.out)) summaryStats[emp.id].days += 1;
+          if (!isReposSupp && rec.in && isLateEntry(rec.in)) summaryStats[emp.id].lates += 1;
+          if (!isReposSupp && lunchMins !== null) summaryStats[emp.id].lunchMins += lunchMins;
+          if (!isReposSupp && netMins !== null) summaryStats[emp.id].netMins += netMins;
+          if (suppMins !== null) summaryStats[emp.id].suppMins += suppMins;
 
           if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
-          if (netMins !== null) totalMonthMins += netMins;
+          if (!isReposSupp && netMins !== null) totalMonthMins += netMins;
+          if (suppMins !== null) totalMonthSuppMins += suppMins;
+
           const [y, m, d] = dateKey.split("-");
           const tr = document.createElement("tr");
-          const lateMark = (rec.in && isLateEntry(rec.in)) ? ' <span class="badge badge-amber" style="margin:0;">Retard</span>' : "";
+          const lateMark = (!isReposSupp && rec.in && isLateEntry(rec.in)) ? ' <span class="badge badge-amber" style="margin:0;">Retard</span>' : "";
+          const suppBadge = isReposSupp
+            ? ' <span class="badge badge-indigo" style="margin:0;">Repos Supp</span>'
+            : (rec.suppType === "heures_supp" ? ' <span class="badge badge-green" style="margin:0;">+Supp</span>' : "");
+          const baseDisplay = isReposSupp ? "--" : formatMins(netMins);
+          const suppDisplay = suppMins !== null ? formatMins(suppMins) : (isReposSupp && netMins !== null ? formatMins(netMins) : "--");
+
           tr.innerHTML = `
             <td>${d}/${m}/${y}</td>
-            <td class="left"><strong>${emp.name}</strong></td>
+            <td class="left"><strong>${emp.name}</strong>${suppBadge}</td>
             <td>${rec.in || "--"}${lateMark}</td>
             <td>${rec.lunchOut || "--"}</td>
             <td>${rec.lunchIn || "--"}</td>
             <td>${rec.out || "--"}</td>
             <td>${formatMins(lunchMins)}</td>
-            <td><strong>${formatMins(netMins)}</strong></td>
+            <td><strong>${baseDisplay}</strong></td>
+            <td><span class="badge badge-indigo" style="margin:0;">${suppDisplay}</span></td>
             <td class="no-print" style="display:flex; gap:4px; justify-content:center;">
               <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="openEditModal('${dateKey}','${emp.id}')">✏️</button>
               <button class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="deleteEntry('${dateKey}','${emp.id}')">✕</button>
@@ -1183,7 +1247,7 @@
       });
 
       if (rowCount === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" style="color:var(--muted); padding:20px;">Aucun pointage pour cette période.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" style="color:var(--muted); padding:20px;">Aucun pointage pour cette période.</td></tr>`;
       }
 
       const sumBody = document.getElementById("summaryTableBody");
@@ -1200,6 +1264,7 @@
           <td>${s.lates > 0 ? `<span class="badge badge-amber" style="margin:0;">${s.lates}</span>` : "0"}</td>
           <td>${formatMins(s.lunchMins)}</td>
           <td><strong>${formatMins(s.netMins)}</strong></td>
+          <td><span class="badge badge-indigo" style="margin:0;">${formatMins(s.suppMins)}</span></td>
         `;
         sumBody.appendChild(tr);
       });
@@ -1208,6 +1273,7 @@
       document.getElementById("kpiLunch").textContent = lunch;
       document.getElementById("kpiDone").textContent = done;
       document.getElementById("kpiHours").textContent = formatMins(totalMonthMins);
+      document.getElementById("kpiSupp").textContent = formatMins(totalMonthSuppMins);
       updateQueueBadge();
     }
 
@@ -1215,7 +1281,7 @@
       const data = loadData();
       const filterMonth = document.getElementById("filterMonth").value;
       const filterEmp = document.getElementById("filterEmp").value;
-      let csv = "\uFEFFDate;Employé;Entrée;Départ Pause;Retour Pause;Sortie;Pause;Total Net\n";
+      let csv = "\uFEFFDate;Employé;Entrée;Départ Pause;Retour Pause;Sortie;Pause;Base Net;Supp Type;Supp Début;Supp Fin;Note Supp\n";
       Object.keys(data).sort().forEach(dateKey => {
         if (filterMonth && !dateKey.startsWith(filterMonth)) return;
         EMPLOYEES.forEach(emp => {
@@ -1224,7 +1290,7 @@
           if (!rec) return;
           const { lunchMins, netMins } = calcRecord(rec);
           const [y, m, d] = dateKey.split("-");
-          csv += `${d}/${m}/${y};${emp.name};${rec.in || ""};${rec.lunchOut || ""};${rec.lunchIn || ""};${rec.out || ""};${formatMins(lunchMins)};${formatMins(netMins)}\n`;
+          csv += `${d}/${m}/${y};${emp.name};${rec.in || ""};${rec.lunchOut || ""};${rec.lunchIn || ""};${rec.out || ""};${formatMins(lunchMins)};${formatMins(netMins)};${rec.suppType || "normal"};${rec.suppStart || ""};${rec.suppEnd || ""};${(rec.suppNote || "").replace(/;/g, ",")}\n`;
         });
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
