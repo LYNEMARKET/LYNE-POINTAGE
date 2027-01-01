@@ -1318,6 +1318,34 @@
       } else if (navigator.onLine && getScriptUrl()) {
         syncFromCloud(false);
       }
+
+      // Auto-sync when returning to the app/tab
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && navigator.onLine && getScriptUrl()) {
+          if (loadQueue().length > 0) {
+            flushQueue().then(() => syncFromCloud(false));
+          } else {
+            syncFromCloud(false);
+          }
+        }
+      });
+
+      window.addEventListener("focus", () => {
+        if (navigator.onLine && getScriptUrl()) {
+          syncFromCloud(false);
+        }
+      });
+
+      // Background auto-sync every 15 seconds while page is open
+      setInterval(() => {
+        if (!document.hidden && navigator.onLine && getScriptUrl() && !isFlushingQueue) {
+          if (loadQueue().length > 0) {
+            flushQueue().then(() => syncFromCloud(false));
+          } else {
+            syncFromCloud(false);
+          }
+        }
+      }, 15000);
     })();
   </script>
 </body>
