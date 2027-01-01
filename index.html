@@ -502,6 +502,7 @@
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
     const URL_KEY = "LYNE_market_script_url_v1";
     const QUEUE_KEY = "LYNE_market_sync_queue_v1";
+    const DELETED_KEY = "LYNE_market_deleted_v1";
     const LATE_ENABLED_KEY = "LYNE_market_late_enabled_v1";
     const LATE_MORNING_KEY = "LYNE_market_late_morning_v1";
     const LATE_AFTERNOON_KEY = "LYNE_market_late_afternoon_v1";
@@ -682,6 +683,7 @@
       localStorage.setItem(URL_KEY, u);
       showToast("✅ Lien Google Sheet enregistré");
       flushQueue();
+      syncFromCloud(false);
     }
 
     function setSyncBadge(text, cls) {
@@ -709,6 +711,21 @@
       const q = loadQueue();
       q.push({ ...payload, timestamp: new Date().toISOString() });
       saveQueue(q);
+    }
+
+    function loadDeletedSet() {
+      try { return new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || "[]")); }
+      catch (e) { return new Set(); }
+    }
+    function markDeleted(dateKey, empId) {
+      const s = loadDeletedSet();
+      s.add(`${dateKey}__${empId}`);
+      localStorage.setItem(DELETED_KEY, JSON.stringify([...s]));
+    }
+    function unmarkDeleted(dateKey, empId) {
+      const s = loadDeletedSet();
+      s.delete(`${dateKey}__${empId}`);
+      localStorage.setItem(DELETED_KEY, JSON.stringify([...s]));
     }
 
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -771,18 +788,36 @@
     }
 
     function mergeData(localData, cloudData) {
-      const merged = JSON.parse(JSON.stringify(localData || {}));
-      if (!cloudData || typeof cloudData !== "object") return merged;
-      Object.keys(cloudData).forEach(dateKey => {
-        if (!merged[dateKey]) merged[dateKey] = {};
-        const dayCloud = cloudData[dateKey] || {};
-        Object.keys(dayCloud).forEach(empId => {
-          merged[dateKey][empId] = {
-            ...(merged[dateKey][empId] || {}),
-            ...(dayCloud[empId] || {})
+      const deleted = loadDeletedSet();
+      const merged = {};
+      const allDates = new Set([
+        ...Object.keys(localData || {}),
+        ...Object.keys(cloudData || {})
+      ]);
+
+      allDates.forEach(dateKey => {
+        const dayLocal = (localData && localData[dateKey]) || {};
+        const dayCloud = (cloudData && cloudData[dateKey]) || {};
+        const empIds = new Set([...Object.keys(dayLocal), ...Object.keys(dayCloud)]);
+        const dayMerged = {};
+
+        empIds.forEach(empId => {
+          const key = `${dateKey}__${empId}`;
+          if (deleted.has(key) && !dayLocal[empId]) return;
+          const combined = {
+            ...(dayCloud[empId] || {}),
+            ...(dayLocal[empId] || {})
           };
+          if (combined.in || combined.lunchOut || combined.lunchIn || combined.out) {
+            dayMerged[empId] = combined;
+          }
         });
+
+        if (Object.keys(dayMerged).length > 0) {
+          merged[dateKey] = dayMerged;
+        }
       });
+
       return merged;
     }
 
@@ -871,16 +906,17 @@
       }
       setSyncBadge("Sync...", "badge-amber");
       try {
-        const res = await fetch(url);
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
         const json = await res.json();
-        if (json.status === "ok" && json.data && Object.keys(json.data).length > 0) {
+        if (json.status === "ok" && json.data && typeof json.data === "object") {
           const merged = mergeData(loadData(), json.data);
           saveData(merged);
           renderPointage();
           if (isUnlocked) renderDashboard();
           const pendingCount = loadQueue().length;
           setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Synchronisé", pendingCount > 0 ? "badge-amber" : "badge-green");
-          if (showMsg) showToast("✅ Données fusionnées avec succès");
+          if (showMsg) showToast("✅ Données synchronisées avec Google Sheet");
         } else {
           setSyncBadge("Local conservé", "badge-gray");
           if (showMsg) showToast("⚠️ Sheet vide : données locales conservées");
@@ -907,8 +943,14 @@
       document.getElementById("viewDashboard").classList.toggle("hidden", tab !== "dashboard");
       document.getElementById("navPointage").classList.toggle("active", tab === "pointage");
       document.getElementById("navDashboard").classList.toggle("active", tab === "dashboard");
-      if (tab === "pointage") renderPointage();
-      if (tab === "dashboard" && isUnlocked) renderDashboard();
+      if (tab === "pointage") {
+        renderPointage();
+        syncFromCloud(false);
+      }
+      if (tab === "dashboard" && isUnlocked) {
+        renderDashboard();
+        syncFromCloud(false);
+      }
     }
 
     function selectEmployee(id) { selectedEmpId = id; renderPointage(); }
@@ -957,6 +999,7 @@
       const manual = document.getElementById("manualTime").value;
       const timeVal = manual ? manual : getNowTime();
       const today = getTodayKey();
+      unmarkDeleted(today, selectedEmpId);
       const data = loadData();
       if (!data[today]) data[today] = {};
       if (!data[today][selectedEmpId]) data[today][selectedEmpId] = {};
@@ -995,6 +1038,7 @@
       if (!editingTarget) return;
       const { dateKey, empId, empName } = editingTarget;
       const fields = ["in", "lunchOut", "lunchIn", "out"];
+      unmarkDeleted(dateKey, empId);
       const data = loadData();
       if (!data[dateKey]) data[dateKey] = {};
       const oldRec = data[dateKey][empId] || {};
@@ -1075,6 +1119,7 @@
         document.getElementById("dashboardContent").classList.remove("hidden");
         document.getElementById("pinInput").value = "";
         renderDashboard();
+        syncFromCloud(false);
       } else {
         showToast("❌ Code PIN incorrect");
       }
@@ -1101,6 +1146,7 @@
       if (data[dateKey] && data[dateKey][empId]) {
         delete data[dateKey][empId];
         if (Object.keys(data[dateKey]).length === 0) delete data[dateKey];
+        markDeleted(dateKey, empId);
         saveData(data);
         renderDashboard();
         renderPointage();
@@ -1111,6 +1157,7 @@
     function clearAllData() {
       if (!confirm("Supprimer toutes les données locales sur cet appareil ?")) return;
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(DELETED_KEY);
       renderDashboard();
       renderPointage();
       showToast("Données locales effacées");
@@ -1132,7 +1179,6 @@
       const filterMonth = document.getElementById("filterMonth").value;
       const filterEmp = document.getElementById("filterEmp").value;
 
-      // Résumé mensuel par employé
       const summaryStats = {};
       EMPLOYEES.forEach(emp => {
         summaryStats[emp.id] = { days: 0, lates: 0, lunchMins: 0, netMins: 0 };
@@ -1230,7 +1276,7 @@
     }
 
     window.addEventListener("online", () => {
-      flushQueue();
+      flushQueue().then(() => syncFromCloud(false));
     });
 
     (function init() {
@@ -1263,7 +1309,11 @@
       const pendingCount = loadQueue().length;
       if (pendingCount > 0) {
         setSyncBadge(`En attente (${pendingCount})`, "badge-amber");
-        if (navigator.onLine) flushQueue();
+        if (navigator.onLine) {
+          flushQueue().then(() => syncFromCloud(false));
+        }
+      } else if (navigator.onLine && getScriptUrl()) {
+        syncFromCloud(false);
       }
     })();
   </script>
