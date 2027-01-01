@@ -121,18 +121,6 @@
     .btn-lunch-in { background: var(--indigo); }
     .btn-out { background: var(--red); }
 
-    .manual-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px dashed var(--border);
-      font-size: 0.8rem;
-      color: var(--muted);
-    }
-
     input[type="time"], input[type="month"], input[type="password"], input[type="text"], input[type="url"], select {
       padding: 8px 10px;
       border: 1px solid #CBD5E1;
@@ -177,13 +165,6 @@
       display: flex; flex-direction: column; align-items: center; gap: 3px;
     }
     .nav-btn.active { color: var(--navy); background: #F1F5F9; }
-    tr.row-working td {
-      background: var(--green-bg);
-      color: #14532D;
-    }
-    tr.row-working td strong {
-      color: #14532D;
-    }
     .hidden { display: none !important; }
 
     #toast {
@@ -305,7 +286,6 @@
             <small id="val-out">--:--</small>
           </button>
         </div>
-
       </div>
 
       <div class="card">
@@ -340,7 +320,6 @@
         <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
         <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()" />
         <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
-        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);"></p>
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -363,7 +342,6 @@
           </div>
         </div>
 
-        <!-- Résumé Mensuel par Employé -->
         <div class="card">
           <div class="section-title">
             <span>Résumé mensuel par employé</span>
@@ -492,10 +470,10 @@
     const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwmkKqLvFXZht_cHpDYrOC3pmyirlRwm6GPpwb-fxjQ7YXBBQW8k4SgYlEdJyuaQROcJA/exec";
 
     const EMPLOYEES = [
-      { id: "boubacar", name: "BOUBACAR", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi",    pin: "1111" },
-      { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi",    pin: "2222" },
-      { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi", pin: "3333" },
-      { id: "aboulaye", name: "ABOULAYE", hireDate: "01-05-2025", offDay: 4, offLabel: "Jeudi",    pin: "4444" },
+      { id: "boubacar", name: "BOUBACAR", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi",    pin: "5588" },
+      { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi",    pin: "7210" },
+      { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi", pin: "1111" },
+      { id: "aboulaye", name: "ABOULAYE", hireDate: "01-05-2025", offDay: 4, offLabel: "Jeudi",    pin: "2629" },
       { id: "daouda",   name: "DAOUDA",   hireDate: "13-11-2026", offDay: 0, offLabel: "Dimanche", pin: "5555" },
     ];
 
@@ -504,7 +482,6 @@
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
     const URL_KEY = "LYNE_market_script_url_v1";
     const QUEUE_KEY = "LYNE_market_sync_queue_v1";
-    const DELETED_KEY = "LYNE_market_deleted_v1";
     const LATE_ENABLED_KEY = "LYNE_market_late_enabled_v1";
     const LATE_MORNING_KEY = "LYNE_market_late_morning_v1";
     const LATE_AFTERNOON_KEY = "LYNE_market_late_afternoon_v1";
@@ -514,6 +491,7 @@
     let pendingPunchType = null;
     let isFlushingQueue = false;
     let editingTarget = null;
+    let isSyncing = false;
 
     function isLateCheckEnabled() {
       const saved = localStorage.getItem(LATE_ENABLED_KEY);
@@ -572,6 +550,7 @@
       showToast(`✅ PIN mis à jour pour ${emp ? emp.name : empId}`);
       const wrap = document.getElementById("empPinsTableWrap");
       if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
+      sendToCloud({ action: "save_pins", employeePins: custom, adminPin: getPin() });
     }
 
     function toggleEmployeePinsView() {
@@ -685,7 +664,7 @@
       localStorage.setItem(URL_KEY, u);
       showToast("✅ Lien Google Sheet enregistré");
       flushQueue();
-      syncFromCloud(false);
+      syncFromCloud(true);
     }
 
     function setSyncBadge(text, cls) {
@@ -713,21 +692,6 @@
       const q = loadQueue();
       q.push({ ...payload, timestamp: new Date().toISOString() });
       saveQueue(q);
-    }
-
-    function loadDeletedSet() {
-      try { return new Set(JSON.parse(localStorage.getItem(DELETED_KEY) || "[]")); }
-      catch (e) { return new Set(); }
-    }
-    function markDeleted(dateKey, empId) {
-      const s = loadDeletedSet();
-      s.add(`${dateKey}__${empId}`);
-      localStorage.setItem(DELETED_KEY, JSON.stringify([...s]));
-    }
-    function unmarkDeleted(dateKey, empId) {
-      const s = loadDeletedSet();
-      s.delete(`${dateKey}__${empId}`);
-      localStorage.setItem(DELETED_KEY, JSON.stringify([...s]));
     }
 
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -790,36 +754,18 @@
     }
 
     function mergeData(localData, cloudData) {
-      const deleted = loadDeletedSet();
-      const merged = {};
-      const allDates = new Set([
-        ...Object.keys(localData || {}),
-        ...Object.keys(cloudData || {})
-      ]);
-
-      allDates.forEach(dateKey => {
-        const dayLocal = (localData && localData[dateKey]) || {};
-        const dayCloud = (cloudData && cloudData[dateKey]) || {};
-        const empIds = new Set([...Object.keys(dayLocal), ...Object.keys(dayCloud)]);
-        const dayMerged = {};
-
-        empIds.forEach(empId => {
-          const key = `${dateKey}__${empId}`;
-          if (deleted.has(key) && !dayLocal[empId]) return;
-          const combined = {
-            ...(dayLocal[empId] || {}),
+      const merged = JSON.parse(JSON.stringify(localData || {}));
+      if (!cloudData || typeof cloudData !== "object") return merged;
+      Object.keys(cloudData).forEach(dateKey => {
+        if (!merged[dateKey]) merged[dateKey] = {};
+        const dayCloud = cloudData[dateKey] || {};
+        Object.keys(dayCloud).forEach(empId => {
+          merged[dateKey][empId] = {
+            ...(merged[dateKey][empId] || {}),
             ...(dayCloud[empId] || {})
           };
-          if (combined.in || combined.lunchOut || combined.lunchIn || combined.out) {
-            dayMerged[empId] = combined;
-          }
         });
-
-        if (Object.keys(dayMerged).length > 0) {
-          merged[dateKey] = dayMerged;
-        }
       });
-
       return merged;
     }
 
@@ -853,6 +799,7 @@
       try {
         await postPayload(url, payload);
         setSyncBadge("Synchronisé", "badge-green");
+        setTimeout(() => syncFromCloud(false), 1200);
       } catch (e) {
         enqueuePayload(payload);
         setSyncBadge(`En attente (${loadQueue().length})`, "badge-amber");
@@ -892,6 +839,7 @@
       if (remaining.length === 0) {
         setSyncBadge("Synchronisé", "badge-green");
         showToast("✅ تم إرسال التسجيلات المؤجلة إلى Sheet و Telegram");
+        syncFromCloud(false);
       } else {
         setSyncBadge(`En attente (${remaining.length})`, "badge-amber");
       }
@@ -899,26 +847,45 @@
 
     async function syncFromCloud(showMsg = false) {
       const url = getScriptUrl();
-      if (!url) return;
+      if (!url || isSyncing) return;
       if (!navigator.onLine) {
         const pendingCount = loadQueue().length;
         setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Hors ligne", pendingCount > 0 ? "badge-amber" : "badge-red");
         if (showMsg) showToast("Hors ligne : données locales conservées");
         return;
       }
+
+      isSyncing = true;
       setSyncBadge("Sync...", "badge-amber");
       try {
         const sep = url.includes("?") ? "&" : "?";
         const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
         const json = await res.json();
-        if (json.status === "ok" && json.data && typeof json.data === "object") {
-          const merged = mergeData(loadData(), json.data);
-          saveData(merged);
+
+        const hasData = json.data && typeof json.data === "object";
+        const hasEmpPins = json.employeePins && typeof json.employeePins === "object" && Object.keys(json.employeePins).length > 0;
+        const hasAdminPin = Boolean(json.adminPin);
+
+        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin)) {
+          if (hasData) {
+            // السحابة هي المصدر المعتمد لتطابق الأجهزة ومنع بقاء السجلات المحذوفة
+            saveData(json.data);
+          }
+          if (hasEmpPins) {
+            localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
+          }
+          if (hasAdminPin) {
+            localStorage.setItem(PIN_KEY, String(json.adminPin));
+          }
           renderPointage();
-          if (isUnlocked) renderDashboard();
+          if (isUnlocked) {
+            renderDashboard();
+            const wrap = document.getElementById("empPinsTableWrap");
+            if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
+          }
           const pendingCount = loadQueue().length;
           setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Synchronisé", pendingCount > 0 ? "badge-amber" : "badge-green");
-          if (showMsg) showToast("✅ Données synchronisées avec Google Sheet");
+          if (showMsg) showToast("✅ Données et PINs synchronisés");
         } else {
           setSyncBadge("Local conservé", "badge-gray");
           if (showMsg) showToast("⚠️ Sheet vide : données locales conservées");
@@ -926,6 +893,8 @@
       } catch (e) {
         setSyncBadge("Hors ligne", "badge-red");
         if (showMsg) showToast("Erreur de connexion : données locales conservées");
+      } finally {
+        isSyncing = false;
       }
     }
 
@@ -945,14 +914,8 @@
       document.getElementById("viewDashboard").classList.toggle("hidden", tab !== "dashboard");
       document.getElementById("navPointage").classList.toggle("active", tab === "pointage");
       document.getElementById("navDashboard").classList.toggle("active", tab === "dashboard");
-      if (tab === "pointage") {
-        renderPointage();
-        syncFromCloud(false);
-      }
-      if (tab === "dashboard" && isUnlocked) {
-        renderDashboard();
-        syncFromCloud(false);
-      }
+      if (tab === "pointage") renderPointage();
+      if (tab === "dashboard" && isUnlocked) renderDashboard();
     }
 
     function selectEmployee(id) { selectedEmpId = id; renderPointage(); }
@@ -1000,7 +963,6 @@
     function recordPunch(type, emp) {
       const timeVal = getNowTime();
       const today = getTodayKey();
-      unmarkDeleted(today, selectedEmpId);
       const data = loadData();
       if (!data[today]) data[today] = {};
       if (!data[today][selectedEmpId]) data[today][selectedEmpId] = {};
@@ -1015,7 +977,6 @@
       sendToCloud({ action: "punch", date: today, empId: emp.id, empName: emp.name, field: type, value: timeVal });
     }
 
-    // ======= Modal Modifier (Admin) =======
     function openEditModal(dateKey, empId) {
       const emp = EMPLOYEES.find(e => e.id === empId);
       const rec = ((loadData()[dateKey] || {})[empId]) || {};
@@ -1038,7 +999,6 @@
       if (!editingTarget) return;
       const { dateKey, empId, empName } = editingTarget;
       const fields = ["in", "lunchOut", "lunchIn", "out"];
-      unmarkDeleted(dateKey, empId);
       const data = loadData();
       if (!data[dateKey]) data[dateKey] = {};
       const oldRec = data[dateKey][empId] || {};
@@ -1119,7 +1079,6 @@
         document.getElementById("dashboardContent").classList.remove("hidden");
         document.getElementById("pinInput").value = "";
         renderDashboard();
-        syncFromCloud(false);
       } else {
         showToast("❌ Code PIN incorrect");
       }
@@ -1139,6 +1098,7 @@
       localStorage.setItem(PIN_KEY, np);
       document.getElementById("newPinInput").value = "";
       showToast("✅ Code PIN admin mis à jour");
+      sendToCloud({ action: "save_pins", employeePins: getEmployeePins(), adminPin: np });
     }
     function deleteEntry(dateKey, empId) {
       if (!confirm("Supprimer ce pointage ?")) return;
@@ -1146,7 +1106,6 @@
       if (data[dateKey] && data[dateKey][empId]) {
         delete data[dateKey][empId];
         if (Object.keys(data[dateKey]).length === 0) delete data[dateKey];
-        markDeleted(dateKey, empId);
         saveData(data);
         renderDashboard();
         renderPointage();
@@ -1157,7 +1116,6 @@
     function clearAllData() {
       if (!confirm("Supprimer toutes les données locales sur cet appareil ?")) return;
       localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(DELETED_KEY);
       renderDashboard();
       renderPointage();
       showToast("Données locales effacées");
@@ -1234,10 +1192,10 @@
         const s = summaryStats[emp.id];
         const todayRec = todayData[emp.id];
         const isWorkingNow = Boolean(todayRec && todayRec.in && !todayRec.out && !(todayRec.lunchOut && !todayRec.lunchIn));
+        const nameCellStyle = isWorkingNow ? ' style="background:var(--green-bg); color:var(--green);"' : '';
         const tr = document.createElement("tr");
-        if (isWorkingNow) tr.className = "row-working";
         tr.innerHTML = `
-          <td class="left"><strong>${emp.name}</strong></td>
+          <td class="left"${nameCellStyle}><strong>${emp.name}</strong></td>
           <td>${s.days}</td>
           <td>${s.lates > 0 ? `<span class="badge badge-amber" style="margin:0;">${s.lates}</span>` : "0"}</td>
           <td>${formatMins(s.lunchMins)}</td>
@@ -1279,7 +1237,14 @@
     }
 
     window.addEventListener("online", () => {
-      flushQueue().then(() => syncFromCloud(false));
+      flushQueue();
+      syncFromCloud(false);
+    });
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && navigator.onLine) {
+        syncFromCloud(false);
+      }
     });
 
     (function init() {
@@ -1312,39 +1277,14 @@
       const pendingCount = loadQueue().length;
       if (pendingCount > 0) {
         setSyncBadge(`En attente (${pendingCount})`, "badge-amber");
-        if (navigator.onLine) {
-          flushQueue().then(() => syncFromCloud(false));
-        }
-      } else if (navigator.onLine && getScriptUrl()) {
+        if (navigator.onLine) flushQueue();
+      }
+      if (navigator.onLine) {
         syncFromCloud(false);
       }
 
-      // Auto-sync when returning to the app/tab
-      document.addEventListener("visibilitychange", () => {
-        if (!document.hidden && navigator.onLine && getScriptUrl()) {
-          if (loadQueue().length > 0) {
-            flushQueue().then(() => syncFromCloud(false));
-          } else {
-            syncFromCloud(false);
-          }
-        }
-      });
-
-      window.addEventListener("focus", () => {
-        if (navigator.onLine && getScriptUrl()) {
-          syncFromCloud(false);
-        }
-      });
-
-      // Background auto-sync every 15 seconds while page is open
       setInterval(() => {
-        if (!document.hidden && navigator.onLine && getScriptUrl() && !isFlushingQueue) {
-          if (loadQueue().length > 0) {
-            flushQueue().then(() => syncFromCloud(false));
-          } else {
-            syncFromCloud(false);
-          }
-        }
+        if (navigator.onLine && !document.hidden) syncFromCloud(false);
       }, 15000);
     })();
   </script>
