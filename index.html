@@ -940,7 +940,16 @@
       document.getElementById("navPointage").classList.toggle("active", tab === "pointage");
       document.getElementById("navDashboard").classList.toggle("active", tab === "dashboard");
       if (tab === "pointage") renderPointage();
-      if (tab === "dashboard" && isUnlocked) renderDashboard();
+      if (tab === "dashboard") {
+        if (isUnlocked) {
+          renderDashboard();
+        } else {
+          const pinInput = document.getElementById("pinInput");
+          if (pinInput) {
+            setTimeout(() => pinInput.focus({ preventScroll: true }), 50);
+          }
+        }
+      }
     }
 
     function selectEmployee(id) { selectedEmpId = id; renderPointage(); }
