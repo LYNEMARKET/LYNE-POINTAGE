@@ -427,10 +427,12 @@
     const PIN_KEY = "LYNE_market_pin_v1";
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
     const URL_KEY = "LYNE_market_script_url_v1";
+    const QUEUE_KEY = "LYNE_market_sync_queue_v1";
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
     let pendingPunchType = null;
+    let isFlushingQueue = false;
 
     function getEmployeePins() {
       try { return JSON.parse(localStorage.getItem(EMP_PINS_KEY) || "{}"); }
@@ -472,12 +474,28 @@
       }
       localStorage.setItem(URL_KEY, u);
       showToast("✅ Lien Google Sheet enregistré");
+      flushQueue();
     }
 
     function setSyncBadge(text, cls) {
       const el = document.getElementById("syncStatus");
       el.textContent = text;
       el.className = "badge " + cls;
+    }
+
+    function loadQueue() {
+      try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
+      catch (e) { return []; }
+    }
+
+    function saveQueue(q) {
+      localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+    }
+
+    function enqueuePayload(payload) {
+      const q = loadQueue();
+      q.push(payload);
+      saveQueue(q);
     }
 
     function pad(n) { return String(n).padStart(2, "0"); }
@@ -559,27 +577,76 @@
       setTimeout(() => el.classList.remove("show"), 2300);
     }
 
-    // ======= المزامنة مع GOOGLE SHEET =======
+    // ======= المزامنة مع GOOGLE SHEET + طابور أوفلاين =======
+    async function postPayload(url, payload) {
+      await fetch(url, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+    }
+
     async function sendToCloud(payload) {
       const url = getScriptUrl();
       if (!url) { setSyncBadge("Local", "badge-gray"); return; }
+
+      if (!navigator.onLine) {
+        enqueuePayload(payload);
+        setSyncBadge(`En attente (${loadQueue().length})`, "badge-amber");
+        return;
+      }
+
       setSyncBadge("Sync...", "badge-amber");
       try {
-        await fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        });
+        await postPayload(url, payload);
         setSyncBadge("Synchronisé", "badge-green");
       } catch (e) {
-        setSyncBadge("Hors ligne", "badge-red");
+        enqueuePayload(payload);
+        setSyncBadge(`En attente (${loadQueue().length})`, "badge-amber");
+      }
+    }
+
+    async function flushQueue() {
+      const url = getScriptUrl();
+      if (!url || !navigator.onLine || isFlushingQueue) return;
+
+      const q = loadQueue();
+      if (q.length === 0) return;
+
+      isFlushingQueue = true;
+      setSyncBadge(`Envoi (${q.length})...`, "badge-amber");
+
+      const remaining = [];
+      for (let i = 0; i < q.length; i++) {
+        try {
+          await postPayload(url, q[i]);
+        } catch (e) {
+          remaining.push(...q.slice(i));
+          break;
+        }
+      }
+
+      saveQueue(remaining);
+      isFlushingQueue = false;
+
+      if (remaining.length === 0) {
+        setSyncBadge("Synchronisé", "badge-green");
+        showToast("✅ تم إرسال التسجيلات المؤجلة إلى Sheet و Telegram");
+      } else {
+        setSyncBadge(`En attente (${remaining.length})`, "badge-amber");
       }
     }
 
     async function syncFromCloud(showMsg = false) {
       const url = getScriptUrl();
       if (!url) return;
+      if (!navigator.onLine) {
+        const pendingCount = loadQueue().length;
+        setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Hors ligne", pendingCount > 0 ? "badge-amber" : "badge-red");
+        if (showMsg) showToast("Hors ligne : données locales conservées");
+        return;
+      }
       setSyncBadge("Sync...", "badge-amber");
       try {
         const res = await fetch(url);
@@ -589,7 +656,8 @@
           saveData(merged);
           renderPointage();
           if (isUnlocked) renderDashboard();
-          setSyncBadge("Synchronisé", "badge-green");
+          const pendingCount = loadQueue().length;
+          setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Synchronisé", pendingCount > 0 ? "badge-amber" : "badge-green");
           if (showMsg) showToast("✅ Données fusionnées avec succès");
         } else {
           setSyncBadge("Local conservé", "badge-gray");
@@ -854,6 +922,10 @@
       if (e.key === "Escape") closeEmpPinModal();
     });
 
+    window.addEventListener("online", () => {
+      flushQueue();
+    });
+
     (function init() {
       updateClock();
       setInterval(updateClock, 1000);
@@ -876,6 +948,12 @@
       });
 
       renderPointage();
+
+      const pendingCount = loadQueue().length;
+      if (pendingCount > 0) {
+        setSyncBadge(`En attente (${pendingCount})`, "badge-amber");
+        if (navigator.onLine) flushQueue();
+      }
     })();
   </script>
 </body>
