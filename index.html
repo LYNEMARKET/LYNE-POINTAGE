@@ -920,6 +920,16 @@
     document.getElementById("empPinInput").addEventListener("keydown", e => {
       if (e.key === "Enter") confirmEmpPin();
       if (e.key === "Escape") closeEmpPinModal();
+      document.getElementById("pinInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") checkPin();
+        document.getElementById("newPinInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") changePin();
+});
+
+document.getElementById("newEmpPinInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") saveEmployeePin();
+});
+});
     });
 
     window.addEventListener("online", () => {
