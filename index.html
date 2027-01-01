@@ -54,7 +54,7 @@
     #liveClock { font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
     #liveDate { font-size: 0.72rem; opacity: 0.9; text-transform: capitalize; }
 
-    .container { max-width: 960px; margin: 0 auto; padding: 14px; }
+    .container { max-width: 980px; margin: 0 auto; padding: 14px; }
     .card {
       background: var(--card);
       border-radius: var(--radius);
@@ -161,7 +161,7 @@
     .kpi-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; font-weight: 600; }
 
     .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 580px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 600px; }
     th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; }
     th { background: #F8FAFC; color: var(--navy); font-weight: 700; font-size: 0.76rem; }
     td.left, th.left { text-align: left; }
@@ -182,7 +182,7 @@
     #toast {
       position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
       background: #0F172A; color: #fff; padding: 10px 18px; border-radius: 999px;
-      font-size: 0.85rem; font-weight: 700; z-index: 100; opacity: 0;
+      font-size: 0.85rem; font-weight: 700; z-index: 150; opacity: 0;
       pointer-events: none; transition: opacity 0.25s ease; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
     }
     #toast.show { opacity: 1; }
@@ -196,12 +196,14 @@
       display: flex; align-items: center; justify-content: center; z-index: 120; padding: 16px;
     }
     .modal-card {
-      background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 340px;
+      background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 360px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25); text-align: center;
     }
-    .modal-card input {
+    .modal-card input[type="password"] {
       width: 100%; text-align: center; font-size: 1.35rem; letter-spacing: 6px; margin: 12px 0;
     }
+    .edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: left; margin: 14px 0; }
+    .edit-grid label { font-size: 0.78rem; font-weight: 700; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
     .modal-actions { display: flex; gap: 8px; }
     .modal-actions button { flex: 1; }
 
@@ -238,6 +240,24 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-outline" onclick="closeEmpPinModal()">Annuler</button>
         <button type="button" class="btn btn-navy" onclick="confirmEmpPin()">Valider</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Modification Pointage (Admin) -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 style="margin:0 0 4px; color:var(--navy);">✏️ Modifier Pointage</h3>
+      <p id="editSubtitle" style="margin:0; font-size:0.82rem; color:var(--muted);"></p>
+      <div class="edit-grid">
+        <label>Entrée <input type="time" id="edit-in" /></label>
+        <label>Départ Pause <input type="time" id="edit-lunchOut" /></label>
+        <label>Retour Pause <input type="time" id="edit-lunchIn" /></label>
+        <label>Sortie <input type="time" id="edit-out" /></label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeEditModal()">Annuler</button>
+        <button type="button" class="btn btn-navy" onclick="saveEditEntry()">Enregistrer</button>
       </div>
     </div>
   </div>
@@ -318,7 +338,7 @@
         <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
         <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()" />
         <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
-        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">
+        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);">Code par défaut : <strong>1234</strong></p>
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -341,10 +361,33 @@
           </div>
         </div>
 
+        <!-- Résumé Mensuel par Employé -->
+        <div class="card">
+          <div class="section-title">
+            <span>Résumé mensuel par employé</span>
+            <span id="queueInfo" class="badge badge-gray">File: 0</span>
+          </div>
+          <div class="table-wrap">
+            <table style="min-width:460px;">
+              <thead>
+                <tr>
+                  <th class="left">Employé</th>
+                  <th>Jours travaillés</th>
+                  <th>Retards</th>
+                  <th>Total Pause</th>
+                  <th>Total Net</th>
+                </tr>
+              </thead>
+              <tbody id="summaryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
         <div class="card">
           <div class="section-title">
             <span>Historique & Heures de travail</span>
-            <div style="display:flex; gap:6px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button class="btn btn-outline no-print" onclick="flushQueue(true)" style="padding:5px 10px; font-size:0.75rem;">📤 Réessayer</button>
               <button class="btn btn-navy no-print" onclick="syncFromCloud(true)" style="padding:5px 10px; font-size:0.75rem;">🔄 Actualiser</button>
               <button class="btn btn-outline no-print" onclick="lockDashboard()" style="padding:5px 10px; font-size:0.75rem;">🔒</button>
             </div>
@@ -380,10 +423,15 @@
         </div>
 
         <div class="card no-print">
-          <div class="section-title"><span>Paramètres Google Sheet & PIN</span></div>
+          <div class="section-title"><span>Paramètres Google Sheet, Retards & PIN</span></div>
           <div class="filters-bar">
             <input type="url" id="scriptUrlInput" placeholder="Lien Apps Script (.../exec)" style="flex:1; min-width:220px;" />
             <button class="btn btn-navy" onclick="saveScriptUrl()">Enregistrer lien</button>
+          </div>
+          <div class="filters-bar">
+            <span style="font-size:0.82rem; color:var(--muted);">Heure limite retard :</span>
+            <input type="time" id="lateThresholdInput" value="08:15" />
+            <button class="btn btn-outline" onclick="saveLateThreshold()">Enregistrer heure</button>
           </div>
           <div class="filters-bar">
             <input type="text" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN admin" maxlength="6" style="width:160px;" onkeydown="if(event.key==='Enter') changePin()" />
@@ -397,6 +445,11 @@
           </div>
           <div class="filters-bar" style="margin-top:8px;">
             <button type="button" class="btn btn-outline" onclick="toggleEmployeePinsView()" id="btnTogglePins">👁️ Afficher PINs employés</button>
+            <button type="button" class="btn btn-outline" onclick="exportBackupJSON()">💾 Export Backup</button>
+            <label class="btn btn-outline" style="cursor:pointer;">
+              📥 Import Backup
+              <input type="file" accept="application/json" style="display:none;" onchange="importBackupJSON(this.files[0]); this.value='';" />
+            </label>
           </div>
           <div id="empPinsTableWrap" class="table-wrap hidden" style="margin-top:8px;">
             <table style="min-width:280px;">
@@ -443,22 +496,39 @@
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
     const URL_KEY = "LYNE_market_script_url_v1";
     const QUEUE_KEY = "LYNE_market_sync_queue_v1";
+    const LATE_KEY = "LYNE_market_late_threshold_v1";
 
     let selectedEmpId = EMPLOYEES[0].id;
     let isUnlocked = false;
     let pendingPunchType = null;
     let isFlushingQueue = false;
+    let editingTarget = null;
+
+    function getLateThreshold() {
+      return localStorage.getItem(LATE_KEY) || "08:15";
+    }
+    function saveLateThreshold() {
+      const val = document.getElementById("lateThresholdInput").value;
+      if (!val) return;
+      localStorage.setItem(LATE_KEY, val);
+      showToast(`✅ Heure limite retard : ${val}`);
+      renderPointage();
+      if (isUnlocked) renderDashboard();
+    }
+    function isLateEntry(inTime) {
+      const tIn = toMinutes(inTime);
+      const tLim = toMinutes(getLateThreshold());
+      return tIn !== null && tLim !== null && tIn > tLim;
+    }
 
     function getEmployeePins() {
       try { return JSON.parse(localStorage.getItem(EMP_PINS_KEY) || "{}"); }
       catch (e) { return {}; }
     }
-
     function getEmployeePin(emp) {
       const custom = getEmployeePins();
       return custom[emp.id] ? String(custom[emp.id]) : String(emp.pin);
     }
-
     function saveEmployeePin() {
       const empId = document.getElementById("pinEmpSelect").value;
       const newPin = document.getElementById("newEmpPinInput").value.trim();
@@ -472,18 +542,14 @@
       document.getElementById("newEmpPinInput").value = "";
       const emp = EMPLOYEES.find(e => e.id === empId);
       showToast(`✅ PIN mis à jour pour ${emp ? emp.name : empId}`);
-
       const wrap = document.getElementById("empPinsTableWrap");
-      if (wrap && !wrap.classList.contains("hidden")) {
-        renderEmployeePinsTable();
-      }
+      if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
     }
 
     function toggleEmployeePinsView() {
       const wrap = document.getElementById("empPinsTableWrap");
       const btn = document.getElementById("btnTogglePins");
       if (!wrap || !btn) return;
-
       const isHidden = wrap.classList.contains("hidden");
       if (isHidden) {
         renderEmployeePinsTable();
@@ -512,13 +578,66 @@
       });
     }
 
+    function exportBackupJSON() {
+      const backup = {
+        exportedAt: new Date().toISOString(),
+        data: loadData(),
+        adminPin: getPin(),
+        employeePins: getEmployeePins(),
+        lateThreshold: getLateThreshold(),
+        scriptUrl: getScriptUrl()
+      };
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `LYNE_MARKET_Backup_${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("✅ Backup JSON exporté");
+    }
+
+    function importBackupJSON(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.data && typeof parsed.data === "object") {
+            saveData(mergeData(loadData(), parsed.data));
+          }
+          if (parsed.adminPin) localStorage.setItem(PIN_KEY, String(parsed.adminPin));
+          if (parsed.employeePins && typeof parsed.employeePins === "object") {
+            localStorage.setItem(EMP_PINS_KEY, JSON.stringify(parsed.employeePins));
+          }
+          if (parsed.lateThreshold) {
+            localStorage.setItem(LATE_KEY, String(parsed.lateThreshold));
+            document.getElementById("lateThresholdInput").value = parsed.lateThreshold;
+          }
+          if (parsed.scriptUrl && String(parsed.scriptUrl).startsWith("http")) {
+            localStorage.setItem(URL_KEY, String(parsed.scriptUrl));
+            document.getElementById("scriptUrlInput").value = parsed.scriptUrl;
+          }
+          renderPointage();
+          if (isUnlocked) {
+            renderDashboard();
+            const wrap = document.getElementById("empPinsTableWrap");
+            if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
+          }
+          showToast("✅ Backup importé avec succès");
+        } catch (e) {
+          showToast("❌ Fichier JSON invalide");
+        }
+      };
+      reader.readAsText(file);
+    }
+
     function getScriptUrl() {
       const saved = localStorage.getItem(URL_KEY);
       if (saved && saved.startsWith("http")) return saved;
       if (DEFAULT_SCRIPT_URL && DEFAULT_SCRIPT_URL.startsWith("http")) return DEFAULT_SCRIPT_URL;
       return "";
     }
-
     function saveScriptUrl() {
       const u = document.getElementById("scriptUrlInput").value.trim();
       if (!u.startsWith("http")) {
@@ -540,14 +659,20 @@
       try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); }
       catch (e) { return []; }
     }
-
     function saveQueue(q) {
       localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+      updateQueueBadge();
     }
-
+    function updateQueueBadge() {
+      const el = document.getElementById("queueInfo");
+      if (!el) return;
+      const n = loadQueue().length;
+      el.textContent = `File: ${n}`;
+      el.className = "badge " + (n > 0 ? "badge-amber" : "badge-green");
+    }
     function enqueuePayload(payload) {
       const q = loadQueue();
-      q.push(payload);
+      q.push({ ...payload, timestamp: new Date().toISOString() });
       saveQueue(q);
     }
 
@@ -595,7 +720,10 @@
       }
       if (rec.out) return { label: "Terminé", cls: "badge-indigo" };
       if (rec.lunchOut && !rec.lunchIn) return { label: "En pause", cls: "badge-amber" };
-      if (rec.in) return { label: "En service", cls: "badge-green" };
+      if (rec.in) {
+        if (isLateEntry(rec.in)) return { label: "Retard", cls: "badge-amber" };
+        return { label: "En service", cls: "badge-green" };
+      }
       return { label: "En cours", cls: "badge-gray" };
     }
 
@@ -627,10 +755,9 @@
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 2300);
+      setTimeout(() => el.classList.remove("show"), 2500);
     }
 
-    // ======= المزامنة مع GOOGLE SHEET + طابور أوفلاين =======
     async function postPayload(url, payload) {
       await fetch(url, {
         method: "POST",
@@ -660,12 +787,19 @@
       }
     }
 
-    async function flushQueue() {
+    async function flushQueue(showMsg = false) {
       const url = getScriptUrl();
-      if (!url || !navigator.onLine || isFlushingQueue) return;
+      if (!url || isFlushingQueue) return;
+      if (!navigator.onLine) {
+        if (showMsg) showToast("Hors ligne : impossible d'envoyer");
+        return;
+      }
 
       const q = loadQueue();
-      if (q.length === 0) return;
+      if (q.length === 0) {
+        if (showMsg) showToast("✅ Aucune donnée en attente");
+        return;
+      }
 
       isFlushingQueue = true;
       setSyncBadge(`Envoi (${q.length})...`, "badge-amber");
@@ -744,11 +878,17 @@
 
     function selectEmployee(id) { selectedEmpId = id; renderPointage(); }
 
-    // ======= PIN الموظف =======
     function requestPunch(type) {
       const emp = EMPLOYEES.find(e => e.id === selectedEmpId);
       if (!emp) return;
       const labels = { in: "Entrée", lunchOut: "Départ Pause", lunchIn: "Retour Pause", out: "Sortie" };
+
+      const todayRec = (loadData()[getTodayKey()] || {})[emp.id] || {};
+      if (todayRec[type]) {
+        const ok = confirm(`${emp.name} a déjà pointé "${labels[type]}" à ${todayRec[type]}.\nVoulez-vous remplacer cette heure ?`);
+        if (!ok) return;
+      }
+
       pendingPunchType = type;
       document.getElementById("empPinSubtitle").textContent = `${emp.name} – ${labels[type]}`;
       const input = document.getElementById("empPinInput");
@@ -795,6 +935,52 @@
       if (isUnlocked) renderDashboard();
 
       sendToCloud({ action: "punch", date: today, empId: emp.id, empName: emp.name, field: type, value: timeVal });
+    }
+
+    // ======= Modal Modifier (Admin) =======
+    function openEditModal(dateKey, empId) {
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      const rec = ((loadData()[dateKey] || {})[empId]) || {};
+      editingTarget = { dateKey, empId, empName: emp ? emp.name : empId };
+      const [y, m, d] = dateKey.split("-");
+      document.getElementById("editSubtitle").textContent = `${editingTarget.empName} – ${d}/${m}/${y}`;
+      document.getElementById("edit-in").value = rec.in || "";
+      document.getElementById("edit-lunchOut").value = rec.lunchOut || "";
+      document.getElementById("edit-lunchIn").value = rec.lunchIn || "";
+      document.getElementById("edit-out").value = rec.out || "";
+      document.getElementById("editModal").classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      editingTarget = null;
+      document.getElementById("editModal").classList.add("hidden");
+    }
+
+    function saveEditEntry() {
+      if (!editingTarget) return;
+      const { dateKey, empId, empName } = editingTarget;
+      const fields = ["in", "lunchOut", "lunchIn", "out"];
+      const data = loadData();
+      if (!data[dateKey]) data[dateKey] = {};
+      const oldRec = data[dateKey][empId] || {};
+      const newRec = {};
+      fields.forEach(f => {
+        const val = document.getElementById(`edit-${f}`).value;
+        if (val) newRec[f] = val;
+      });
+
+      data[dateKey][empId] = newRec;
+      saveData(data);
+      closeEditModal();
+      renderDashboard();
+      renderPointage();
+      showToast(`✅ Modifié : ${empName}`);
+
+      fields.forEach(f => {
+        if ((newRec[f] || "") !== (oldRec[f] || "")) {
+          sendToCloud({ action: "punch", date: dateKey, empId, empName, field: f, value: newRec[f] || "" });
+        }
+      });
     }
 
     function renderPointage() {
@@ -910,6 +1096,13 @@
 
       const filterMonth = document.getElementById("filterMonth").value;
       const filterEmp = document.getElementById("filterEmp").value;
+
+      // Résumé mensuel par employé
+      const summaryStats = {};
+      EMPLOYEES.forEach(emp => {
+        summaryStats[emp.id] = { days: 0, lates: 0, lunchMins: 0, netMins: 0 };
+      });
+
       const tbody = document.getElementById("historyTableBody");
       tbody.innerHTML = "";
       let totalMonthMins = 0, rowCount = 0;
@@ -917,23 +1110,33 @@
       Object.keys(data).sort().reverse().forEach(dateKey => {
         if (filterMonth && !dateKey.startsWith(filterMonth)) return;
         EMPLOYEES.forEach(emp => {
-          if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
           const rec = data[dateKey][emp.id];
           if (!rec) return;
           const { lunchMins, netMins } = calcRecord(rec);
+
+          summaryStats[emp.id].days += 1;
+          if (rec.in && isLateEntry(rec.in)) summaryStats[emp.id].lates += 1;
+          if (lunchMins !== null) summaryStats[emp.id].lunchMins += lunchMins;
+          if (netMins !== null) summaryStats[emp.id].netMins += netMins;
+
+          if (filterEmp !== "ALL" && emp.id !== filterEmp) return;
           if (netMins !== null) totalMonthMins += netMins;
           const [y, m, d] = dateKey.split("-");
           const tr = document.createElement("tr");
+          const lateMark = (rec.in && isLateEntry(rec.in)) ? ' <span class="badge badge-amber" style="margin:0;">Retard</span>' : "";
           tr.innerHTML = `
             <td>${d}/${m}/${y}</td>
             <td class="left"><strong>${emp.name}</strong></td>
-            <td>${rec.in || "--"}</td>
+            <td>${rec.in || "--"}${lateMark}</td>
             <td>${rec.lunchOut || "--"}</td>
             <td>${rec.lunchIn || "--"}</td>
             <td>${rec.out || "--"}</td>
             <td>${formatMins(lunchMins)}</td>
             <td><strong>${formatMins(netMins)}</strong></td>
-            <td class="no-print"><button class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="deleteEntry('${dateKey}','${emp.id}')">✕</button></td>
+            <td class="no-print" style="display:flex; gap:4px; justify-content:center;">
+              <button class="btn btn-outline" style="padding:4px 8px; font-size:0.72rem;" onclick="openEditModal('${dateKey}','${emp.id}')">✏️</button>
+              <button class="btn btn-danger" style="padding:4px 8px; font-size:0.72rem;" onclick="deleteEntry('${dateKey}','${emp.id}')">✕</button>
+            </td>
           `;
           tbody.appendChild(tr);
           rowCount++;
@@ -943,10 +1146,27 @@
       if (rowCount === 0) {
         tbody.innerHTML = `<tr><td colspan="9" style="color:var(--muted); padding:20px;">Aucun pointage pour cette période.</td></tr>`;
       }
+
+      const sumBody = document.getElementById("summaryTableBody");
+      sumBody.innerHTML = "";
+      EMPLOYEES.forEach(emp => {
+        const s = summaryStats[emp.id];
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="left"><strong>${emp.name}</strong></td>
+          <td>${s.days}</td>
+          <td>${s.lates > 0 ? `<span class="badge badge-amber" style="margin:0;">${s.lates}</span>` : "0"}</td>
+          <td>${formatMins(s.lunchMins)}</td>
+          <td><strong>${formatMins(s.netMins)}</strong></td>
+        `;
+        sumBody.appendChild(tr);
+      });
+
       document.getElementById("kpiPresent").textContent = present;
       document.getElementById("kpiLunch").textContent = lunch;
       document.getElementById("kpiDone").textContent = done;
       document.getElementById("kpiHours").textContent = formatMins(totalMonthMins);
+      updateQueueBadge();
     }
 
     function exportCSV() {
@@ -984,6 +1204,7 @@
       const now = new Date();
       document.getElementById("filterMonth").value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
       document.getElementById("scriptUrlInput").value = getScriptUrl();
+      document.getElementById("lateThresholdInput").value = getLateThreshold();
 
       const sel = document.getElementById("filterEmp");
       const pinSel = document.getElementById("pinEmpSelect");
@@ -1000,6 +1221,7 @@
       });
 
       renderPointage();
+      updateQueueBadge();
 
       const pendingCount = loadQueue().length;
       if (pendingCount > 0) {
