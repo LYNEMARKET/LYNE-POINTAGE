@@ -121,6 +121,18 @@
     .btn-lunch-in { background: var(--indigo); }
     .btn-out { background: var(--red); }
 
+    .manual-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
     input[type="time"], input[type="month"], input[type="password"], input[type="text"], input[type="url"], select {
       padding: 8px 10px;
       border: 1px solid #CBD5E1;
@@ -286,6 +298,12 @@
             <small id="val-out">--:--</small>
           </button>
         </div>
+
+        <div class="manual-row">
+          <span>Heure manuelle (optionnel) :</span>
+          <input type="time" id="manualTime" />
+          <button class="btn btn-outline" onclick="document.getElementById('manualTime').value=''">Heure actuelle</button>
+        </div>
       </div>
 
       <div class="card">
@@ -320,6 +338,7 @@
         <p style="margin:0; font-size:0.82rem; color:var(--muted);">Entrez le code PIN pour voir le Dashboard</p>
         <input type="password" id="pinInput" inputmode="numeric" maxlength="6" placeholder="••••" onkeydown="if(event.key==='Enter') checkPin()" />
         <button class="btn btn-navy" style="width:100%;" onclick="checkPin()">Entrer</button>
+        <p style="margin:10px 0 0; font-size:0.72rem; color:var(--muted);"></p>
       </div>
 
       <div id="dashboardContent" class="hidden">
@@ -342,6 +361,7 @@
           </div>
         </div>
 
+        <!-- Résumé Mensuel par Employé -->
         <div class="card">
           <div class="section-title">
             <span>Résumé mensuel par employé</span>
@@ -470,10 +490,10 @@
     const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwmkKqLvFXZht_cHpDYrOC3pmyirlRwm6GPpwb-fxjQ7YXBBQW8k4SgYlEdJyuaQROcJA/exec";
 
     const EMPLOYEES = [
-      { id: "boubacar", name: "BOUBACAR", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi",    pin: "5588" },
-      { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi",    pin: "7210" },
-      { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi", pin: "1111" },
-      { id: "aboulaye", name: "ABOULAYE", hireDate: "01-05-2025", offDay: 4, offLabel: "Jeudi",    pin: "2629" },
+      { id: "boubacar", name: "BOUBACAR", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi",    pin: "1111" },
+      { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi",    pin: "2222" },
+      { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi", pin: "3333" },
+      { id: "aboulaye", name: "ABOULAYE", hireDate: "01-05-2025", offDay: 4, offLabel: "Jeudi",    pin: "4444" },
       { id: "daouda",   name: "DAOUDA",   hireDate: "13-11-2026", offDay: 0, offLabel: "Dimanche", pin: "5555" },
     ];
 
@@ -549,7 +569,6 @@
       showToast(`✅ PIN mis à jour pour ${emp ? emp.name : empId}`);
       const wrap = document.getElementById("empPinsTableWrap");
       if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
-      sendToCloud({ action: "save_pins", employeePins: custom, adminPin: getPin() });
     }
 
     function toggleEmployeePinsView() {
@@ -854,31 +873,14 @@
       try {
         const res = await fetch(url);
         const json = await res.json();
-        const hasData = json.data && Object.keys(json.data).length > 0;
-        const hasEmpPins = json.employeePins && typeof json.employeePins === "object" && Object.keys(json.employeePins).length > 0;
-        const hasAdminPin = Boolean(json.adminPin);
-
-        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin)) {
-          if (hasData) {
-            const merged = mergeData(loadData(), json.data);
-            saveData(merged);
-          }
-          if (hasEmpPins) {
-            const mergedPins = { ...getEmployeePins(), ...json.employeePins };
-            localStorage.setItem(EMP_PINS_KEY, JSON.stringify(mergedPins));
-          }
-          if (hasAdminPin) {
-            localStorage.setItem(PIN_KEY, String(json.adminPin));
-          }
+        if (json.status === "ok" && json.data && Object.keys(json.data).length > 0) {
+          const merged = mergeData(loadData(), json.data);
+          saveData(merged);
           renderPointage();
-          if (isUnlocked) {
-            renderDashboard();
-            const wrap = document.getElementById("empPinsTableWrap");
-            if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
-          }
+          if (isUnlocked) renderDashboard();
           const pendingCount = loadQueue().length;
           setSyncBadge(pendingCount > 0 ? `En attente (${pendingCount})` : "Synchronisé", pendingCount > 0 ? "badge-amber" : "badge-green");
-          if (showMsg) showToast("✅ Données et PINs synchronisés");
+          if (showMsg) showToast("✅ Données fusionnées avec succès");
         } else {
           setSyncBadge("Local conservé", "badge-gray");
           if (showMsg) showToast("⚠️ Sheet vide : données locales conservées");
@@ -952,7 +954,8 @@
     }
 
     function recordPunch(type, emp) {
-      const timeVal = getNowTime();
+      const manual = document.getElementById("manualTime").value;
+      const timeVal = manual ? manual : getNowTime();
       const today = getTodayKey();
       const data = loadData();
       if (!data[today]) data[today] = {};
@@ -961,6 +964,7 @@
       saveData(data);
 
       const labels = { in: "Entrée", lunchOut: "Départ Pause", lunchIn: "Retour Pause", out: "Sortie" };
+      document.getElementById("manualTime").value = "";
       showToast(`✅ ${emp.name} – ${labels[type]} : ${timeVal}`);
       renderPointage();
       if (isUnlocked) renderDashboard();
@@ -968,6 +972,7 @@
       sendToCloud({ action: "punch", date: today, empId: emp.id, empName: emp.name, field: type, value: timeVal });
     }
 
+    // ======= Modal Modifier (Admin) =======
     function openEditModal(dateKey, empId) {
       const emp = EMPLOYEES.find(e => e.id === empId);
       const rec = ((loadData()[dateKey] || {})[empId]) || {};
@@ -1089,7 +1094,6 @@
       localStorage.setItem(PIN_KEY, np);
       document.getElementById("newPinInput").value = "";
       showToast("✅ Code PIN admin mis à jour");
-      sendToCloud({ action: "save_pins", employeePins: getEmployeePins(), adminPin: np });
     }
     function deleteEntry(dateKey, empId) {
       if (!confirm("Supprimer ce pointage ?")) return;
@@ -1128,6 +1132,7 @@
       const filterMonth = document.getElementById("filterMonth").value;
       const filterEmp = document.getElementById("filterEmp").value;
 
+      // Résumé mensuel par employé
       const summaryStats = {};
       EMPLOYEES.forEach(emp => {
         summaryStats[emp.id] = { days: 0, lates: 0, lunchMins: 0, netMins: 0 };
@@ -1181,12 +1186,9 @@
       sumBody.innerHTML = "";
       EMPLOYEES.forEach(emp => {
         const s = summaryStats[emp.id];
-        const todayRec = todayData[emp.id];
-        const isWorkingNow = Boolean(todayRec && todayRec.in && !todayRec.out && !(todayRec.lunchOut && !todayRec.lunchIn));
-        const nameCellStyle = isWorkingNow ? ' style="background:var(--green-bg); color:var(--green);"' : '';
         const tr = document.createElement("tr");
         tr.innerHTML = `
-          <td class="left"${nameCellStyle}><strong>${emp.name}</strong></td>
+          <td class="left"><strong>${emp.name}</strong></td>
           <td>${s.days}</td>
           <td>${s.lates > 0 ? `<span class="badge badge-amber" style="margin:0;">${s.lates}</span>` : "0"}</td>
           <td>${formatMins(s.lunchMins)}</td>
@@ -1229,7 +1231,6 @@
 
     window.addEventListener("online", () => {
       flushQueue();
-      syncFromCloud(false);
     });
 
     (function init() {
@@ -1263,9 +1264,6 @@
       if (pendingCount > 0) {
         setSyncBadge(`En attente (${pendingCount})`, "badge-amber");
         if (navigator.onLine) flushQueue();
-      }
-      if (navigator.onLine) {
-        syncFromCloud(false);
       }
     })();
   </script>
