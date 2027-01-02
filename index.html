@@ -210,7 +210,7 @@
     <div class="header-top">
       <div class="brand">
         LYNE MARKET
-        <span>Pointage des Employés</span>
+        <span>Pointage des Employés (08:00 - 19:30)</span>
       </div>
       <div class="clock-box">
         <div id="liveClock">--:--:--</div>
@@ -487,16 +487,39 @@
               <input type="checkbox" id="lateCheckEnabled" checked onchange="saveShiftThresholds()" />
               Activer limite retard
             </label>
-            <span style="font-size:0.82rem; color:var(--muted);">Matin :</span>
+            <span style="font-size:0.82rem; color:var(--muted);">Début :</span>
             <input type="time" id="lateMorningInput" value="08:15" />
-            <span style="font-size:0.82rem; color:var(--muted);">Après-midi :</span>
+            <span style="font-size:0.82rem; color:var(--muted);">Fin :</span>
             <input type="time" id="lateAfternoonInput" value="13:45" />
-            <button type="button" class="btn btn-outline" onclick="saveShiftThresholds()">Enregistrer shifts</button>
+            <button type="button" class="btn btn-outline" onclick="saveShiftThresholds()">Enregistrer horaire</button>
           </div>
           <div class="filters-bar">
             <input type="text" id="newPinInput" inputmode="numeric" placeholder="Nouveau PIN admin" maxlength="6" style="width:160px;" onkeydown="if(event.key==='Enter') changePin()" />
             <button class="btn btn-outline" onclick="changePin()">Changer PIN admin</button>
             <button class="btn btn-danger" onclick="clearAllData()">🗑️ Effacer local</button>
+          </div>
+          <div class="filters-bar" style="margin-top:8px; padding-top:10px; border-top:1px dashed var(--border);">
+            <input type="text" id="newEmpNameInput" placeholder="Nom du nouvel employé" style="flex:1; min-width:150px;" />
+            <input type="text" id="newEmpCodeInput" inputmode="numeric" maxlength="6" placeholder="PIN (ex: 4444)" style="width:130px;" />
+            <button type="button" class="btn btn-navy" onclick="addEmployee()">+ Ajouter employé</button>
+          </div>
+          <div class="filters-bar" style="margin-top:8px; padding-top:10px; border-top:1px dashed var(--border);">
+            <select id="removeEmpSelect" style="flex:1; min-width:150px;"></select>
+            <button type="button" class="btn btn-danger" onclick="removeEmployee()">🗑️ Retirer employé</button>
+          </div>
+          <div class="filters-bar" style="margin-top:8px; padding-top:10px; border-top:1px dashed var(--border);">
+            <select id="offDayEmpSelect" style="min-width:140px;"></select>
+            <select id="offDayValueSelect" style="min-width:140px;">
+              <option value="">-- Jour de repos --</option>
+              <option value="1">Lundi</option>
+              <option value="2">Mardi</option>
+              <option value="3">Mercredi</option>
+              <option value="4">Jeudi</option>
+              <option value="5">Vendredi</option>
+              <option value="6">Samedi</option>
+              <option value="0">Dimanche</option>
+            </select>
+            <button type="button" class="btn btn-navy" onclick="saveEmployeeOffDay()">Enregistrer Repos</button>
           </div>
           <div class="filters-bar" style="margin-top:8px; padding-top:10px; border-top:1px dashed var(--border);">
             <select id="pinEmpSelect" style="min-width:140px;"></select>
@@ -543,7 +566,7 @@
   <script>
     const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwmkKqLvFXZht_cHpDYrOC3pmyirlRwm6GPpwb-fxjQ7YXBBQW8k4SgYlEdJyuaQROcJA/exec";
 
-    const EMPLOYEES = [
+    const DEFAULT_EMPLOYEES = [
       { id: "boubacar", name: "BOUBACAR", hireDate: "12-07-2026", offDay: 1, offLabel: "Lundi",    pin: "5588" },
       { id: "soule",    name: "SOULE",    hireDate: "09-04-2026", offDay: 2, offLabel: "Mardi",    pin: "7210" },
       { id: "didier",   name: "DIDIER",   hireDate: "10-06-2025", offDay: 3, offLabel: "Mercredi", pin: "1111" },
@@ -554,6 +577,21 @@
     const STORAGE_KEY = "LYNE_market_pointage_v2";
     const PIN_KEY = "LYNE_market_pin_v1";
     const EMP_PINS_KEY = "LYNE_market_emp_pins_v1";
+    const OFF_DAYS_KEY = "LYNE_market_off_days_v1";
+    const EMPLOYEES_KEY = "LYNE_market_employees_v1";
+
+    function loadEmployees() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(EMPLOYEES_KEY) || "null");
+        if (Array.isArray(saved) && saved.length > 0) return saved;
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_EMPLOYEES));
+    }
+    function saveEmployees(list) {
+      localStorage.setItem(EMPLOYEES_KEY, JSON.stringify(list));
+      EMPLOYEES = list;
+    }
+    let EMPLOYEES = loadEmployees();
     const URL_KEY = "LYNE_market_script_url_v1";
     const QUEUE_KEY = "LYNE_market_sync_queue_v1";
     const LATE_ENABLED_KEY = "LYNE_market_late_enabled_v1";
@@ -602,6 +640,209 @@
       const limitStr = tIn < noon ? getMorningLateThreshold() : getAfternoonLateThreshold();
       const tLim = toMinutes(limitStr);
       return tLim !== null && tIn > tLim;
+    }
+
+    const DAY_LABELS = { 0: "Dimanche", 1: "Lundi", 2: "Mardi", 3: "Mercredi", 4: "Jeudi", 5: "Vendredi", 6: "Samedi" };
+
+    function getEmployeeOffDays() {
+      try { return JSON.parse(localStorage.getItem(OFF_DAYS_KEY) || "{}"); }
+      catch (e) { return {}; }
+    }
+    function getEmployeeOffDay(emp) {
+      const custom = getEmployeeOffDays();
+      return custom[emp.id] !== undefined ? Number(custom[emp.id]) : emp.offDay;
+    }
+    function getEmployeeOffLabel(emp) {
+      return DAY_LABELS[getEmployeeOffDay(emp)] || emp.offLabel;
+    }
+    function refreshEmployeeDropdowns() {
+      const sel = document.getElementById("filterEmp");
+      const pinSel = document.getElementById("pinEmpSelect");
+      const leaveSel = document.getElementById("leaveEmpSelect");
+      const offSel = document.getElementById("offDayEmpSelect");
+      const offValSel = document.getElementById("offDayValueSelect");
+
+      if (sel) {
+        const cur = sel.value || "ALL";
+        sel.innerHTML = '<option value="ALL">Tous les employés</option>';
+        EMPLOYEES.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = emp.name;
+          sel.appendChild(opt);
+        });
+        if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+      }
+
+      if (pinSel) {
+        const cur = pinSel.value;
+        pinSel.innerHTML = "";
+        EMPLOYEES.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = emp.name;
+          pinSel.appendChild(opt);
+        });
+        if ([...pinSel.options].some(o => o.value === cur)) pinSel.value = cur;
+      }
+
+      if (leaveSel) {
+        const cur = leaveSel.value || "ALL";
+        leaveSel.innerHTML = '<option value="ALL">Tous les employés</option>';
+        EMPLOYEES.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = emp.name;
+          leaveSel.appendChild(opt);
+        });
+        if ([...leaveSel.options].some(o => o.value === cur)) leaveSel.value = cur;
+      }
+
+      if (offSel) {
+        offSel.innerHTML = '<option value="">-- Choisir un employé --</option>';
+        EMPLOYEES.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = emp.name;
+          offSel.appendChild(opt);
+        });
+        offSel.value = "";
+        if (offValSel) offValSel.value = "";
+      }
+
+      const remSel = document.getElementById("removeEmpSelect");
+      if (remSel) {
+        remSel.innerHTML = '<option value="">-- Choisir un employé --</option>';
+        EMPLOYEES.forEach(emp => {
+          const opt = document.createElement("option");
+          opt.value = emp.id;
+          opt.textContent = emp.name;
+          remSel.appendChild(opt);
+        });
+        remSel.value = "";
+      }
+    }
+
+    function removeEmployee() {
+      const remSel = document.getElementById("removeEmpSelect");
+      if (!remSel || !remSel.value) {
+        showToast("Choisissez d'abord un employé");
+        return;
+      }
+      const empId = remSel.value;
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      if (!emp) return;
+
+      if (EMPLOYEES.length <= 1) {
+        showToast("Impossible de retirer le dernier employé");
+        return;
+      }
+
+      if (!confirm(`Retirer ${emp.name} de la liste de pointage ?\n(Son historique reste conservé dans le Dashboard)`)) {
+        return;
+      }
+
+      const updated = EMPLOYEES.filter(e => e.id !== empId);
+      saveEmployees(updated);
+
+      if (selectedEmpId === empId && updated.length > 0) {
+        selectedEmpId = updated[0].id;
+      }
+
+      refreshEmployeeDropdowns();
+      renderPointage();
+      if (isUnlocked) {
+        renderDashboard();
+        const wrap = document.getElementById("empPinsTableWrap");
+        if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
+      }
+      showToast(`🗑️ Employé retiré : ${emp.name}`);
+      sendToCloud({ action: "save_employees", employees: updated, employeePins: getEmployeePins(), adminPin: getPin() });
+    }
+
+    function addEmployee() {
+      const nameInput = document.getElementById("newEmpNameInput");
+      const pinInput = document.getElementById("newEmpCodeInput");
+      const rawName = (nameInput.value || "").trim();
+      const pin = (pinInput.value || "").trim();
+      const offDay = 1; // Défaut: Lundi (modifiable ci-dessous)
+
+      if (!rawName) {
+        showToast("Veuillez entrer le nom de l'employé");
+        nameInput.focus();
+        return;
+      }
+      if (pin.length < 4) {
+        showToast("PIN minimum 4 chiffres");
+        pinInput.focus();
+        return;
+      }
+
+      let baseId = rawName.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      if (!baseId) baseId = "emp_" + Date.now();
+      let empId = baseId;
+      let counter = 2;
+      while (EMPLOYEES.some(e => e.id === empId)) {
+        empId = baseId + "_" + counter;
+        counter++;
+      }
+
+      const d = new Date();
+      const hireDate = `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+      const newEmp = {
+        id: empId,
+        name: rawName.toUpperCase(),
+        hireDate,
+        offDay,
+        offLabel: DAY_LABELS[offDay] || "Lundi",
+        pin
+      };
+
+      const updated = [...EMPLOYEES, newEmp];
+      saveEmployees(updated);
+
+      const customPins = getEmployeePins();
+      customPins[empId] = pin;
+      localStorage.setItem(EMP_PINS_KEY, JSON.stringify(customPins));
+
+      nameInput.value = "";
+      pinInput.value = "";
+
+      refreshEmployeeDropdowns();
+      renderPointage();
+      if (isUnlocked) {
+        renderDashboard();
+        const wrap = document.getElementById("empPinsTableWrap");
+        if (wrap && !wrap.classList.contains("hidden")) renderEmployeePinsTable();
+      }
+      showToast(`✅ Employé ajouté : ${newEmp.name}`);
+      sendToCloud({ action: "save_employees", employees: updated, employeePins: customPins, adminPin: getPin() });
+    }
+
+    function saveEmployeeOffDay() {
+      const empSel = document.getElementById("offDayEmpSelect");
+      const valSel = document.getElementById("offDayValueSelect");
+      const empId = empSel ? empSel.value : "";
+      const rawDay = valSel ? valSel.value : "";
+      if (!empId) {
+        showToast("Choisissez d'abord un employé");
+        return;
+      }
+      if (rawDay === "") {
+        showToast("Choisissez d'abord un jour de repos");
+        return;
+      }
+      const newDay = Number(rawDay);
+      const custom = getEmployeeOffDays();
+      custom[empId] = newDay;
+      localStorage.setItem(OFF_DAYS_KEY, JSON.stringify(custom));
+      const emp = EMPLOYEES.find(e => e.id === empId);
+      showToast(`✅ Jour de repos mis à jour pour ${emp ? emp.name : empId} : ${DAY_LABELS[newDay]}`);
+      empSel.value = "";
+      if (valSel) valSel.value = "";
+      renderPointage();
+      if (isUnlocked) renderDashboard();
+      sendToCloud({ action: "save_off_days", offDays: custom });
     }
 
     function getEmployeePins() {
@@ -668,6 +909,8 @@
         data: loadData(),
         adminPin: getPin(),
         employeePins: getEmployeePins(),
+        offDays: getEmployeeOffDays(),
+        employees: EMPLOYEES,
         leaves: loadLeaves(),
         lateCheckEnabled: isLateCheckEnabled(),
         lateMorning: getMorningLateThreshold(),
@@ -696,6 +939,13 @@
           if (parsed.adminPin) localStorage.setItem(PIN_KEY, String(parsed.adminPin));
           if (parsed.employeePins && typeof parsed.employeePins === "object") {
             localStorage.setItem(EMP_PINS_KEY, JSON.stringify(parsed.employeePins));
+          }
+          if (parsed.offDays && typeof parsed.offDays === "object") {
+            localStorage.setItem(OFF_DAYS_KEY, JSON.stringify(parsed.offDays));
+          }
+          if (Array.isArray(parsed.employees) && parsed.employees.length > 0) {
+            saveEmployees(parsed.employees);
+            refreshEmployeeDropdowns();
           }
           if (parsed.leaves && typeof parsed.leaves === "object") {
             localStorage.setItem(LEAVES_KEY, JSON.stringify(parsed.leaves));
@@ -830,7 +1080,7 @@
     }
 
     function getStatusInfo(rec, emp) {
-      const isOff = new Date().getDay() === emp.offDay;
+      const isOff = new Date().getDay() === getEmployeeOffDay(emp);
       const leaves = typeof loadLeaves === "function" ? loadLeaves() : {};
       const isOnLeaveToday = Boolean(leaves[emp.id] && leaves[emp.id][getTodayKey()]);
       if (!rec || (!rec.in && !rec.lunchOut && !rec.lunchIn && !rec.out)) {
@@ -966,13 +1216,17 @@
         const hasData = json.data && typeof json.data === "object";
         const hasEmpPins = json.employeePins && typeof json.employeePins === "object" && Object.keys(json.employeePins).length > 0;
         const hasAdminPin = Boolean(json.adminPin);
+        const hasOffDays = json.offDays && typeof json.offDays === "object" && Object.keys(json.offDays).length > 0;
+        const hasEmployees = Array.isArray(json.employees) && json.employees.length > 0;
         const hasLeaves = json.leaves && typeof json.leaves === "object";
 
-        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin || hasLeaves)) {
+        if (json.status === "ok" && (hasData || hasEmpPins || hasAdminPin || hasLeaves || hasOffDays || hasEmployees)) {
           if (hasData) saveData(json.data);
           if (hasEmpPins) localStorage.setItem(EMP_PINS_KEY, JSON.stringify(json.employeePins));
           if (json.leaves && typeof json.leaves === "object") localStorage.setItem(LEAVES_KEY, JSON.stringify(json.leaves));
           if (hasAdminPin) localStorage.setItem(PIN_KEY, String(json.adminPin));
+          if (hasOffDays) localStorage.setItem(OFF_DAYS_KEY, JSON.stringify(json.offDays));
+          if (hasEmployees) { saveEmployees(json.employees); refreshEmployeeDropdowns(); }
           renderPointage();
           if (isUnlocked) {
             renderDashboard();
@@ -1174,7 +1428,7 @@
         btn.onclick = () => selectEmployee(emp.id);
         btn.innerHTML = `
           <div class="emp-name">${emp.name}</div>
-          <div class="emp-meta">Repos: ${emp.offLabel}</div>
+          <div class="emp-meta">Repos: ${getEmployeeOffLabel(emp)}</div>
           <span class="badge ${st.cls}">${st.label}</span>
         `;
         empGrid.appendChild(btn);
@@ -1183,7 +1437,7 @@
       const selEmp = EMPLOYEES.find(e => e.id === selectedEmpId);
       const selRec = todayData[selectedEmpId] || {};
       document.getElementById("selectedEmpName").textContent = selEmp.name;
-      document.getElementById("selectedEmpOff").textContent = `Repos: ${selEmp.offLabel}`;
+      document.getElementById("selectedEmpOff").textContent = `Repos: ${getEmployeeOffLabel(selEmp)}`;
       ["in", "lunchOut", "lunchIn", "out"].forEach(k => {
         document.getElementById(`val-${k}`).textContent = selRec[k] || "--:--";
       });
@@ -1385,6 +1639,12 @@
       const btn = document.getElementById("btnTogglePins");
       if (wrap) wrap.classList.add("hidden");
       if (btn) btn.textContent = "👁️ Afficher PINs employés";
+      const remSelLock = document.getElementById("removeEmpSelect");
+      if (remSelLock) remSelLock.value = "";
+      const offSelLock = document.getElementById("offDayEmpSelect");
+      const offValLock = document.getElementById("offDayValueSelect");
+      if (offSelLock) offSelLock.value = "";
+      if (offValLock) offValLock.value = "";
     }
     function changePin() {
       const np = document.getElementById("newPinInput").value.trim();
@@ -1392,7 +1652,9 @@
       localStorage.setItem(PIN_KEY, np);
       document.getElementById("newPinInput").value = "";
       showToast("✅ Code PIN admin mis à jour");
-      sendToCloud({ action: "save_pins", employeePins: getEmployeePins(), adminPin: np });
+      sendToCloud({ action: "save_pins", employeePins: getEmployeePins(),
+        offDays: getEmployeeOffDays(),
+        employees: EMPLOYEES, adminPin: np });
     }
     function deleteEntry(dateKey, empId) {
       if (!confirm("Supprimer ce pointage ?")) return;
@@ -1416,6 +1678,7 @@
     }
 
     function renderDashboard() {
+      refreshEmployeeDropdowns();
       const data = loadData();
       const todayData = data[getTodayKey()] || {};
       let present = 0, lunch = 0, done = 0;
@@ -1580,6 +1843,18 @@
 
       const sel = document.getElementById("filterEmp");
       const pinSel = document.getElementById("pinEmpSelect");
+      const offSel = document.getElementById("offDayEmpSelect");
+      const offValSel = document.getElementById("offDayValueSelect");
+      if (offSel && offValSel) {
+        offSel.addEventListener("change", () => {
+          if (!offSel.value) {
+            offValSel.value = "";
+            return;
+          }
+          const e = EMPLOYEES.find(x => x.id === offSel.value);
+          if (e) offValSel.value = String(getEmployeeOffDay(e));
+        });
+      }
       const leaveSel = document.getElementById("leaveEmpSelect");
       const leaveStartInput = document.getElementById("leaveStartInput");
       const leaveEndInput = document.getElementById("leaveEndInput");
@@ -1587,30 +1862,7 @@
       if (leaveStartInput) leaveStartInput.value = todayKey;
       if (leaveEndInput) leaveEndInput.value = todayKey;
       updateLeaveRangePreview();
-      if (leaveSel) {
-        const allOpt = document.createElement("option");
-        allOpt.value = "ALL";
-        allOpt.textContent = "Tous les employés";
-        leaveSel.appendChild(allOpt);
-      }
-      EMPLOYEES.forEach(emp => {
-        const opt = document.createElement("option");
-        opt.value = emp.id;
-        opt.textContent = emp.name;
-        sel.appendChild(opt);
-
-        const opt2 = document.createElement("option");
-        opt2.value = emp.id;
-        opt2.textContent = emp.name;
-        pinSel.appendChild(opt2);
-
-        if (leaveSel) {
-          const opt3 = document.createElement("option");
-          opt3.value = emp.id;
-          opt3.textContent = emp.name;
-          leaveSel.appendChild(opt3);
-        }
-      });
+      refreshEmployeeDropdowns();
 
       renderPointage();
       updateQueueBadge();
